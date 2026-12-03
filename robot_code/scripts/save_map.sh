@@ -2,7 +2,7 @@
 # Saves the map that slam_toolbox is building (mapping.launch.py must be running).
 #
 # It generates in <maps_dir> the two formats used by the map -> navigate flow:
-#   <name>.posegraph + <name>.data   slam_toolbox pose graph (to resume mapping)
+#   <name>.posegraph + <name>.data   slam_toolbox pose graph (to resume mapping later; not used to navigate)
 #   <name>.yaml + <name>.pgm         map image (to NAVIGATE with Nav2)
 #
 # Usage:  scripts/save_map.sh <name> [--maps-dir DIR] [--namespace NS] [--force]
