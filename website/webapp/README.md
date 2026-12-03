@@ -27,6 +27,12 @@ POST /voorraad/{medicijn_id}
 
 De server verhoogt de voorraad en registreert de positieve wijziging in `voorraad_mutaties` met de reden `Handmatig aangevuld`. Het onderdeel `Voorraad aanvullen` is alleen zichtbaar voor gebruikers in de rol **staff**.
 
+## Bestemmingen beheren (alleen admins)
+
+De bestemmingskeuzelijst wordt geladen via `GET /bestemmingen` uit de MySQL-tabel `bestemmingen`. Bij het opstarten maakt de server die tabel aan als ze nog niet bestaat en voegt ze de standaardbestemmingen B301 en B302 toe als die nog ontbreken. Dit werkt ook voor een bestaande database.
+
+Alleen leden van de Authentik-groep **`authentik Admins`** kunnen via het beheerscherm een bestemming toevoegen. De server controleert deze rol ook bij `POST /bestemmingen`; het verbergen van de knop in de browser is dus niet de enige toegangscontrole. De OIDC-login vraagt de `groups`-scope op en de webapp controleert de groepsnaam in de ID-token.
+
 ## Authenticatie (Authentik)
 
 De webapp gebruikt [Authentik](https://goauthentik.io/) voor inloggen via OpenID Connect (OIDC). Alleen de startpagina `GET /` is publiek; alle overige endpoints eisen een aangemelde gebruiker, en `POST /voorraad/{medicijn_id}` vereist bovendien de rol **staff**.
@@ -50,6 +56,8 @@ Een gebruiker heeft de rol **staff** wanneer in de `id_token` een van deze waard
 - in `authentik_groups` / `groups` staat de groep `staff`.
 
 In Authentik maak je dan een **groep** aan met de exacte naam `staff` en leg je de gewenste gebruikers in die groep.
+
+Een gebruiker is een **admin voor bestemmingen** wanneer in de `id_token` de claim `admin: true` staat of de groep `authentik Admins` voorkomt in `groups` / `authentik_groups`. De Authentik-admin-groep is niet hetzelfde als de gewone `staff`-groep.
 
 ### Authentik starten
 

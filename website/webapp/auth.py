@@ -112,11 +112,27 @@ def _is_staff(claims: dict[str, Any]) -> bool:
     return "staff" in {str(groep).lower() for groep in groepen}
 
 
-def _create_session_cookie(email: str, name: str, staff: bool, id_token: str = "") -> str:
+def _is_admin(claims: dict[str, Any]) -> bool:
+    if claims.get("admin") is True:
+        return True
+    groepen = claims.get("authentik_groups") or claims.get("groups") or []
+    if isinstance(groepen, str):
+        groepen = [groepen]
+    return "authentik admins" in {str(groep).strip().lower() for groep in groepen}
+
+
+def _create_session_cookie(
+    email: str,
+    name: str,
+    staff: bool,
+    id_token: str = "",
+    admin: bool = False,
+) -> str:
     payload = {
         "email": email,
         "name": name,
         "staff": staff,
+        "admin": admin,
         # Bewaard voor RP-Initiated Logout: met deze token kunnen we bij
         # logout ook de Authentik-browsersessie beëindigen, anders blijft die
         # leven en wordt de gebruiker bij de volgende login automatisch
@@ -160,7 +176,7 @@ async def login() -> RedirectResponse:
             "client_id": AUTHENTIK_CLIENT_ID,
             "response_type": "code",
             "redirect_uri": AUTHENTIK_REDIRECT_URI,
-            "scope": "openid profile email",
+            "scope": "openid profile email groups",
             "code_challenge": code_challenge,
             "code_challenge_method": "S256",
         }
@@ -241,6 +257,7 @@ async def callback(
         email=claims.get("email", "onbekend"),
         name=claims.get("name", claims.get("preferred_username", "Gebruiker")),
         staff=_is_staff(claims),
+        admin=_is_admin(claims),
         id_token=id_token,
     )
 
@@ -268,6 +285,7 @@ async def me(session: str | None = Cookie(default=None, alias=SESSION_COOKIE)) -
             "name": payload.get("name", "Gebruiker"),
             "email": payload.get("email", ""),
             "staff": bool(payload.get("staff", False)),
+            "admin": bool(payload.get("admin", False)),
         }
     )
 
@@ -349,4 +367,19 @@ def require_staff(
         )
     if not payload.get("staff"):
         raise HTTPException(status_code=403, detail="Alleen personeel mag voorraad aanvullen")
+    return payload
+
+
+def require_admin(
+    session: str | None = Cookie(default=None, alias=SESSION_COOKIE),
+) -> dict[str, Any]:
+    payload = _parse_session_cookie(session)
+    if payload is None:
+        raise HTTPException(
+            status_code=401,
+            detail="Niet aangemeld",
+            headers={"WWW-Authenticate": "Cookie"},
+        )
+    if not payload.get("admin"):
+        raise HTTPException(status_code=403, detail="Alleen admins mogen locaties beheren")
     return payload
