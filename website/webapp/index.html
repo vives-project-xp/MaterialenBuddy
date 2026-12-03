@@ -214,15 +214,27 @@
       <h2>Uitgefaseerde producten</h2>
       <ul id="uitgefaseerdLijst"></ul>
       <p id="uitgefaseerdLeeg" hidden>Er zijn momenteel geen uitgefaseerde producten.</p>
+      <div id="adminBestemmingenSectie" hidden>
+        <h2>Nieuwe bestemming toevoegen</h2>
+        <div class="voorraadAanvullen">
+          <div>
+            <label for="nieuwBestemmingNaam">Bestemmingsnaam</label>
+            <input id="nieuwBestemmingNaam" type="text" maxlength="150" placeholder="Bijvoorbeeld: B401">
+          </div>
+        </div>
+        <button id="nieuwBestemmingKnop" class="secundair" type="button">
+          Bestemming toevoegen
+        </button>
+        <p id="bestemmingStatus" aria-live="polite"></p>
+      </div>
     </section>
 
     <form id="leveringFormulier">
       <label for="bestemming">Bestemming</label>
       <select id="bestemming" required>
         <option value="">Kies een bestemming</option>
-        <option value="B301">B301</option>
-        <option value="B302">B302</option>
       </select>
+      <p id="bestemmingLadenStatus" aria-live="polite"></p>
 
       <div class="invoerrij">
         <div>
@@ -307,6 +319,11 @@
     const beheerStatus = document.getElementById("beheerStatus");
     const uitgefaseerdLijst = document.getElementById("uitgefaseerdLijst");
     const uitgefaseerdLeeg = document.getElementById("uitgefaseerdLeeg");
+    const adminBestemmingenSectie = document.getElementById("adminBestemmingenSectie");
+    const nieuwBestemmingNaam = document.getElementById("nieuwBestemmingNaam");
+    const nieuwBestemmingKnop = document.getElementById("nieuwBestemmingKnop");
+    const bestemmingStatus = document.getElementById("bestemmingStatus");
+    const bestemmingLadenStatus = document.getElementById("bestemmingLadenStatus");
     const verzendknop = document.getElementById("verzendknop");
     const voorraadMedicijn = document.getElementById("voorraadMedicijn");
     const voorraadknop = document.getElementById("voorraadknop");
@@ -314,6 +331,7 @@
     let geselecteerdeMedicijnen = [];
     let aankomstTimer = null;
     let isStaff = false;
+    let isAdmin = false;
 
     // Verwijst door naar de inloginstap wanneer een API-oproep 401 oplevert.
     function verwerk401(response) {
@@ -332,29 +350,35 @@
 
         if (sessie.authenticated) {
           isStaff = Boolean(sessie.staff);
+          isAdmin = Boolean(sessie.admin);
           authStatus.textContent = `Aangemeld als ${sessie.name}`;
           loginKnop.hidden = true;
           uitlogKnop.hidden = false;
           aanvulSectie.hidden = !isStaff;
-          beheerSectie.hidden = !isStaff;
+          beheerSectie.hidden = !(isStaff || isAdmin);
+          adminBestemmingenSectie.hidden = !isAdmin;
           if (isStaff) {
             laadUitgefaseerde();
           }
         } else {
           isStaff = false;
+          isAdmin = false;
           authStatus.textContent = "Niet aangemeld";
           loginKnop.hidden = false;
           uitlogKnop.hidden = true;
           aanvulSectie.hidden = true;
           beheerSectie.hidden = true;
+          adminBestemmingenSectie.hidden = true;
         }
       } catch (error) {
         isStaff = false;
+        isAdmin = false;
         authStatus.textContent = "Niet aangemeld";
         loginKnop.hidden = false;
         uitlogKnop.hidden = true;
         aanvulSectie.hidden = true;
         beheerSectie.hidden = true;
+        adminBestemmingenSectie.hidden = true;
       }
     }
 
@@ -437,6 +461,37 @@
         voorraadLijst.replaceChildren();
         voorraadLaden.hidden = false;
         voorraadLaden.textContent = "Voorraad kon niet worden geladen.";
+      }
+    }
+
+    async function laadBestemmingen() {
+      try {
+        const response = await fetch("/bestemmingen");
+        if (verwerk401(response)) {
+          return;
+        }
+        if (!response.ok) {
+          throw new Error("Bestemmingen konden niet worden geladen.");
+        }
+        const bestemmingen = await response.json();
+        const huidigeBestemming = bestemmingVeld.value;
+
+        bestemmingVeld.replaceChildren();
+        const legeOptie = document.createElement("option");
+        legeOptie.value = "";
+        legeOptie.textContent = "Kies een bestemming";
+        bestemmingVeld.appendChild(legeOptie);
+
+        bestemmingen.forEach(function (item) {
+          const optie = document.createElement("option");
+          optie.value = item.naam;
+          optie.textContent = item.naam;
+          bestemmingVeld.appendChild(optie);
+        });
+        bestemmingVeld.value = huidigeBestemming;
+        bestemmingLadenStatus.textContent = "";
+      } catch (error) {
+        bestemmingLadenStatus.textContent = error.message;
       }
     }
 
@@ -806,8 +861,53 @@
       }
     });
 
+    nieuwBestemmingKnop.addEventListener("click", async function () {
+      const naam = nieuwBestemmingNaam.value.trim();
+      if (!naam) {
+        bestemmingStatus.textContent = "Vul een bestemmingsnaam in.";
+        nieuwBestemmingNaam.focus();
+        return;
+      }
+
+      nieuwBestemmingKnop.disabled = true;
+      bestemmingStatus.textContent = "Bestemming toevoegen...";
+      try {
+        const response = await fetch("/bestemmingen", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ naam: naam }),
+        });
+        if (verwerk401(response)) {
+          return;
+        }
+        if (response.status === 403) {
+          bestemmingStatus.textContent = "Alleen admins kunnen bestemmingen toevoegen.";
+          return;
+        }
+        if (response.status === 409) {
+          bestemmingStatus.textContent =
+            "Een bestemming met die naam bestaat al. Kies een andere naam.";
+          return;
+        }
+        if (response.ok) {
+          bestemmingStatus.textContent = `Bestemming "${naam}" is toegevoegd.`;
+          nieuwBestemmingNaam.value = "";
+          await laadBestemmingen();
+          bestemmingVeld.value = naam;
+        } else {
+          const fout = await response.json().catch(() => ({ detail: "Onbekende fout." }));
+          bestemmingStatus.textContent = fout.detail || "Toevoegen is niet geslaagd.";
+        }
+      } catch (error) {
+        bestemmingStatus.textContent = "Onbekende fout bij het toevoegen.";
+      } finally {
+        nieuwBestemmingKnop.disabled = false;
+      }
+    });
+
     laadAuth();
     laadVoorraad();
+    laadBestemmingen();
   </script>
 </body>
 </html>

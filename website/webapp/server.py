@@ -45,6 +45,23 @@ def _ensure_schema() -> None:
                 )
             )
             connection.commit()
+        connection.execute(
+            text("""
+                CREATE TABLE IF NOT EXISTS bestemmingen (
+                    id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                    naam VARCHAR(150) NOT NULL UNIQUE,
+                    actief BOOLEAN NOT NULL DEFAULT TRUE,
+                    aangemaakt_op TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+                ) ENGINE=InnoDB
+            """)
+        )
+        connection.execute(
+            text("""
+                INSERT IGNORE INTO bestemmingen (naam, actief)
+                VALUES ('B301', TRUE), ('B302', TRUE)
+            """)
+        )
+        connection.commit()
 
 
 _ensure_schema()
@@ -82,6 +99,10 @@ class NieuwMedicijn(BaseModel):
     voorraad: int = Field(ge=0, default=0)
 
 
+class NieuweBestemming(BaseModel):
+    naam: str = Field(min_length=1, max_length=150)
+
+
 @app.get("/", include_in_schema=False)
 async def index() -> FileResponse:
     return FileResponse(
@@ -92,6 +113,50 @@ async def index() -> FileResponse:
             "Expires": "0",
         },
     )
+
+
+@app.get("/bestemmingen")
+def bestemmingen(
+    sessie: dict[str, Any] = Depends(auth.require_auth),
+) -> list[dict[str, Any]]:
+    with engine.connect() as connection:
+        rows = connection.execute(
+            text("""
+                SELECT id, naam
+                FROM bestemmingen
+                WHERE actief = TRUE
+                ORDER BY naam
+            """)
+        ).mappings()
+        return [dict(row) for row in rows]
+
+
+@app.post("/bestemmingen", status_code=201)
+def bestemming_toevoegen(
+    bestemming: NieuweBestemming,
+    sessie: dict[str, Any] = Depends(auth.require_admin),
+) -> dict[str, Any]:
+    naam = bestemming.naam.strip()
+    if not naam:
+        raise HTTPException(status_code=422, detail="Vul een bestemmingsnaam in.")
+
+    try:
+        with engine.begin() as connection:
+            resultaat = connection.execute(
+                text("""
+                    INSERT INTO bestemmingen (naam, actief)
+                    VALUES (:naam, TRUE)
+                """),
+                {"naam": naam},
+            )
+            bestemming_id = resultaat.lastrowid
+    except IntegrityError:
+        raise HTTPException(
+            status_code=409,
+            detail="Een bestemming met die naam bestaat al.",
+        )
+
+    return {"id": bestemming_id, "naam": naam, "actief": True}
 
 
 @app.get("/medicijnen")
