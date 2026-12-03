@@ -17,4 +17,3 @@ Hier vind je het onderzoek, de testopstellingen en de handleidingen voor Materia
 - [Bluetooth-navigatietest uitvoeren](robot/bluetooth-navigatietest/readme.md)
 - [Raspberry Pi-notities](robot/raspberry-pi-notities.md)
 
-[Projectideeën](projectideeen.md)
