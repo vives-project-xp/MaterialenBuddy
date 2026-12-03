@@ -17,4 +17,4 @@ This folder contains the research, test setups, and guides for MaterialenBuddy.
 - [Running the Bluetooth navigation test](robot/bluetooth-navigation-test/readme.md)
 - [Raspberry Pi notes](robot/raspberry-pi-notes.md)
 
-[Projectideeën](projectideeen.md)
+- [Blue line follower guide](Programs/LineReadme.md)
