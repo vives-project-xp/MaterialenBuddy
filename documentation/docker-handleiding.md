@@ -1,360 +1,357 @@
-# Handleiding: de website met Docker starten (eerst lokaal, daarna op de VM)
+# Guide: running the website with Docker (locally first, then on the VM)
 
-Deze handleiding legt stap voor stap uit hoe je de MaterialenBuddy-website **voor de eerste
-keer met Docker** opstart op je eigen computer, en hoe je hem daarna **op de school-VM
-zet**. Je hoeft geen Docker-ervaring te hebben: elke stap wordt uitgelegd.
+This guide walks you through **how to start the MaterialenBuddy website with Docker for the
+first time** on your own computer, and then **how to set it up on the school VM**. You do not
+need any Docker experience: every step is explained.
 
-> **Vooraf lezen:** de website bestaat uit drie onderdelen die elk in Docker draaien:
+> **Read first:** the website is made up of three parts, each running in Docker:
 >
-> | Onderdeel | Waarvoor | Draait op |
+> | Component | Purpose | Runs on |
 > | --- | --- | --- |
-> | **Authentik** | inloggen (login-pagina + gebruikers) | poort **9000** |
-> | **MySQL** | de database met medicijnen en voorraad | intern, niet rechtstreeks bereikbaar |
-> | **Webapp** | de FastAPI-website zelf | poort **8000** |
+> | **Authentik** | login (login page + users) | port **9000** |
+> | **MySQL** | the database with medicines and stock | internal, not reachable directly |
+> | **Web app** | the FastAPI website itself | port **8000** |
 >
-> Op het einde open je in je browser `http://...:8000`, log je in via Authentik
-> (`http://...:9000`) en gebruik je de website.
+> At the end you open `http://...:8000` in your browser, log in through Authentik
+> (`http://...:9000`) and use the website.
 
 ---
 
-## Deel A — Lokale installatie (je eigen computer)
+## Part A — Local installation (your own computer)
 
-### Stap A1 — Wat heb je nodig?
+### Step A1 — What do you need?
 
-Je hebt twee programma's nodig. Controleer of ze geïnstalleerd zijn:
+You need two programs. Check that they are installed:
 
 **1. Docker Desktop**
 
-- Controleer of Docker al geïnstalleerd is: open **PowerShell** en typ:
+- Check whether Docker is already installed: open **PowerShell** and type:
   ```powershell
   docker --version
   ```
-  Als je iets terugkrijgt zoals `Docker version 27.x.x, build ...`, heb je het.
-- Staat Docker nog niet? Ga naar [docker.com/products/docker-desktop](https://www.docker.com/products/docker-desktop/),
-  download **Docker Desktop voor Windows** en installeer hem.
-- Start Docker Desktop één keer (icoon rechtsboven in de taakbalk). Wacht tot het icoon
-  groen is en er staat *Docker Desktop is running*. Pas dan kan je `docker`-commando's
-  uitvoeren.
+  If you get something back like `Docker version 27.x.x, build ...`, you have it.
+- Not installed yet? Go to [docker.com/products/docker-desktop](https://www.docker.com/products/docker-desktop/),
+  download **Docker Desktop for Windows** and install it.
+- Start Docker Desktop once (icon at the top-right of your taskbar). Wait until the icon
+  is green and it says *Docker Desktop is running*. Only then can you run `docker` commands.
 
-**2. Git** (alleen als je het project nog niet op je computer hebt)
+**2. Git** (only if you don't have the project on your computer yet)
 
-- Controleer met:
+- Check with:
   ```powershell
   git --version
   ```
-- Staat Git nog niet? Installeer hem van [git-scm.com](https://git-scm.com/downloads).
+- Not installed? Install it from [git-scm.com](https://git-scm.com/downloads).
 
-**3. Het project op je computer**
+**3. The project on your computer**
 
-Als je het project nog niet hebt geklonet:
+If you haven't cloned the project yet:
 
 ```powershell
 git clone git@github.com:VIVES-project-xp/MaterialenBuddy.git
 ```
 
-Daarna zit alles in de map `MaterialenBuddy`. In deze handleiding noemen we de paden
-korte paden zoals `website/webapp` — dat betekent: *de map `website/webapp` in jouw
-eigen kopie van het project*.
+Everything now lives in the `MaterialenBuddy` folder. In this guide we refer to paths using
+short paths like `website/webapp` — that means: *the `website/webapp` folder inside your
+own copy of the project*.
 
 ---
 
-### Stap A2 — Authenticatie starten (Authentik)
+### Step A2 — Start authentication (Authentik)
 
-Authentik is het inlogsysteem. We starten hem als eerst, want de webapp heeft later
-iets in zijn beheerpaneel nodig (een "toepassing" met een geheim).
+Authentik is the login system. We start it first, because the web app later needs
+something in its admin panel (an "application" with a secret).
 
-1. Open **PowerShell** en ga naar de map waar `docker-compose.yaml` van Authentik staat:
+1. Open **PowerShell** and go to the folder containing Authentik's `docker-compose.yaml`:
    ```powershell
    cd website\authentik
    ```
-   (Vervang `website\authentik` door het pad naar die map in jouw project.)
+   (Replace `website\authentik` with the path to that folder in your project.)
 
-2. Start de containers:
+2. Start the containers:
    ```powershell
    docker compose up -d
    ```
-   - `-d` betekent *detached*: de containers draaien in de achtergrond en je terminal
-     blijft vrij.
-   - De eerste keer downloadt Docker de benodigde "images" (kleine pakketten met
-     software). Dat kan een paar minuten duren. Dat is normaal.
-   - Je ziet op het einde per container een status. Geen zorgen over details: als er
-     geen `ERROR` staat, is alles oké.
+   - `-d` means *detached*: the containers run in the background and your terminal
+     stays free.
+   - The first time, Docker downloads the required "images" (small packages of
+     software). This can take a few minutes. That is normal.
+   - At the end you see a status per container. Don't worry about the details: as long as
+     there is no `ERROR`, everything is fine.
 
-3. Wacht **ongeveer 30 seconden** (Authentik heeft de eerste keer even nodig om zich
-   op te starten) en open daarna in je browser:
+3. Wait **about 30 seconds** (Authentik needs a moment the first time to boot up) and then
+   open in your browser:
    ```text
    http://localhost:9000/
    ```
 
-4. Je ziet het scherm **Let's get started** (of *Set up authentik*). Dit is de
-   eerste-start-wizard. Hier maak je de eerste beheerder aan:
-   - Vul een **gebruikersnaam** in, bijvoorbeeld `akadmin`.
-   - Vul een **wachtwoord** in. Onthoud of noteer het apart — dit is het enige
-     account waarmee je het beheerpaneel kunt openen.
-   - Klik **Create**.
+4. You see the **Let's get started** screen (or *Set up authentik*). This is the
+   first-run wizard. Here you create the first administrator:
+   - Fill in a **username**, for example `akadmin`.
+   - Fill in a **password**. Remember or note it down separately — this is the only
+     account with which you can open the admin panel.
+   - Click **Create**.
 
-5. Je bent nu ingelogd en ziet het dashboard.
+5. You are now logged in and see the dashboard.
 
-> 💡 **Handige controle:** wil je zeker weten of de containers draaien? Typ in
-> PowerShell:
+> 💡 **Handy check:** want to be sure the containers are running? Type in PowerShell:
 > ```powershell
 > docker compose ps
 > ```
-> Je moet `authentik` en `postgres` zien met status `running` (en eventueel `healthy`).
+> You should see `authentik` and `postgres` with status `running` (and possibly `healthy`).
 
 ---
 
-### Stap A3 — Een toepassing aanmaken in het Authentik-beheerpaneel
+### Step A3 — Create an application in the Authentik admin panel
 
-De webapp mag pas inloggen via Authentik als er een **provider** en een
-**applicatie** voor zijn aangemaakt. Dat doe je nu, één keer.
+The web app can only log in through Authentik once a **provider** and an
+**application** have been created for it. Do this now, one time.
 
-1. Open in je browser:
+1. Open in your browser:
    ```text
    http://localhost:9000/if/admin/
    ```
-   (Log eventueel opnieuw in met `akadmin`.)
+   (Log in again with `akadmin` if needed.)
 
-2. **Provider aanmaken:**
-   - Links in het menu klik je op **Providers** → **Add** → **OpenID Provider** (OIDC).
+2. **Create the provider:**
+   - In the left menu click **Providers** → **Add** → **OpenID Provider** (OIDC).
    - **Name**: `materialenbuddy`
-   - Laat alles anders op de standaardwaarden staan en klik **Save**.
+   - Leave everything else on the default values and click **Save**.
 
-3. **Applicatie aanmaken:**
-   - Links in het menu klik je op **Applications** → **Add**.
-   - Vul in:
+3. **Create the application:**
+   - In the left menu click **Applications** → **Add**.
+   - Fill in:
      - **Name**: `materialenbuddy`
-     - **Provider**: kies de zojuist aangemaakte `materialenbuddy`.
+     - **Provider**: choose the `materialenbuddy` you just created.
      - **Client ID**: `materialenbuddy`
-     - **Client type**: laat op *Confidential* staan.
-     - **Redirect URIs**: voeg de volgende twee regels toe:
+     - **Client type**: leave it on *Confidential*.
+     - **Redirect URIs**: add the following two lines:
        ```text
        http://localhost:8000/auth/callback
        http://10.20.233.15:8000/auth/callback
        ```
-       (De eerste is voor het lokaal draaien, de tweede is alvast voor de VM.)
-   - Klik **Save**.
+       (The first is for running locally, the second is already for the VM.)
+   - Click **Save**.
 
-4. **Het client secret kopiëren:**
-   - Klik in de lijst op de applicatie `materialenbuddy` om die open te doen.
-   - Je ziet daar een **Client secret**. Dat is een lange code.
-   - **Kopieer die code** (of klik op de knop om hem opnieuw te tonen).
-     - ⚠️ Bewaar hem ergens tijdelijk (bijv. een tekstbestand). Je hebt hem in de
-       volgende stap nodig. Dit geheim zie je daarna niet meer terug.
+4. **Copy the client secret:**
+   - In the list, click on the application `materialenbuddy` to open it.
+   - There you see a **Client secret**. That is a long code.
+   - **Copy that code** (or click the button to show it again).
+     - ⚠️ Store it somewhere temporarily (e.g. a text file). You need it in the
+       next step. You will not be able to see this secret again afterwards.
 
 ---
 
-### Stap A4 — De webapp + database starten (in Docker)
+### Step A4 — Start the web app + database (in Docker)
 
-1. Open PowerShell en ga naar de map van de webapp:
+1. Open PowerShell and go to the web app folder:
    ```powershell
    cd website\webapp
    ```
 
-2. Maak een bestandje `.env` zodat de webapp de juiste instellingen krijgt. We
-   baseren ons op het voorbeeldbestand en vullen twee waarden in. In PowerShell:
+2. Create a `.env` file so the web app gets the right settings. We base it on the example
+   file and fill in two values. In PowerShell:
 
    ```powershell
-   # 1) Kopieer het voorbeeld naar het echte bestand
+   # 1) Copy the example to the real file
    Copy-Item .env.example .env
 
-   # 2) Maak een lange willekeurige sessiesleutel (vul die net in .env)
+   # 2) Generate a long random session key (paste that into .env just now)
    (Get-Random) + (Get-Random) + (Get-Random)
    ```
 
-   Open daarna het bestand `.env` in je favoriete editor en vul in:
+   Then open the `.env` file in your favorite editor and fill in:
    ```env
    AUTHENTIK_ISSUER=http://host.docker.internal:9000
-   AUTHENTIK_CLIENT_SECRET=<plak hier de client secret uit stap A3>
-   SESSION_SECRET=<plak hier de lange willekeurige string>
+   AUTHENTIK_CLIENT_SECRET=<paste the client secret from step A3 here>
+   SESSION_SECRET=<paste the long random string here>
    ```
-   Let op twee dingen:
-   - `AUTHENTIK_ISSUER` moet op `host.docker.internal` staan (niet `localhost`):
-     de webapp draait in een container, en van daaruit is de host waar
-     Authentik op draait te bereiken via die speciale naam. Zie de uitleg bij
-     stap B6 voor de volledige toelichting.
-   - `AUTHENTIK_REDIRECT_URI` blijft `http://localhost:8000/auth/callback`, want
-     die URL gebruikt de *browser*.
+   Note two things:
+   - `AUTHENTIK_ISSUER` must point to `host.docker.internal` (not `localhost`):
+     the web app runs in a container, and from there the host where
+     Authentik runs is reachable via that special name. See the explanation in
+     step B6 for the full details.
+   - `AUTHENTIK_REDIRECT_URI` stays `http://localhost:8000/auth/callback`, because
+     that URL is used by the *browser*.
 
-   - ⚠️ Deel het bestand `.env` niet en commit het **niet** naar Git (het staat in
-     `.dockerignore` en `.gitignore`); het bevat een geheim.
+   - ⚠️ Do not share the `.env` file and do **not** commit it to Git (it is in
+     `.dockerignore` and `.gitignore`); it contains a secret.
 
-3. Start de webapp en de database samen:
+3. Start the web app and the database together:
    ```powershell
    docker compose up -d --build
    ```
-   - `--build` betekent: maak eerst het image van de webapp aan (de eerste keer
-     duurt dat een minuut of zo).
-   - `-d` betekent: laat de containers in de achtergrond draaien. Je terminal
-     blijft dus vrij.
-   - Nu draaien er twee containers: `db` (MySQL) en `web` (de website).
-   - De database wordt **automatisch** gevuld bij de eerste start met het schema
-     (`website/database/materialenbuddy_test_database.sql`) en testdata
+   - `--build` means: build the web app image first (the first time
+     this takes about a minute).
+   - `-d` means: run the containers in the background. Your terminal
+     stays free.
+   - Two containers now run: `db` (MySQL) and `web` (the website).
+   - The database is **automatically** filled on first start with the schema
+     (`website/database/materialenbuddy_test_database.sql`) and test data
      (`website/database/02-seed.sql`).
 
-4. **Klaar!** Open in je browser:
+4. **Done!** Open in your browser:
    ```text
    http://localhost:8000/
    ```
-   - Klik op **Inloggen** → je wordt doorverwezen naar `http://localhost:9000`.
-   - Log in met `akadmin` (of een andere aangemaakte gebruiker) → je komt terug
-     op de website en ziet de voorraadlijst.
+   - Click **Login** → you are redirected to `http://localhost:9000`.
+   - Log in with `akadmin` (or another created user) → you come back
+     to the website and see the stock list.
 
-> 💡 Omdat we `-d` gebruikten, kun je de terminal nu gewoon sluiten: de containers
-> blijven in de achtergrond draaien zolang Docker Desktop draait. Wil je het log
-> bekijken? Dan: `docker compose logs -f` (stoppen met `Ctrl+C`).
-
----
-
-### Stap A5 — Handige commando's en problemen
-
-**Commando's die je vaak nodig hebt** (voer uit in de map waar het bijbehorende
-`docker-compose.yaml` staat: `website\authentik` of `website\webapp`):
-
-| Wat je wilt | Commando |
-| --- | --- |
-| Zien welke containers draaien | `docker compose ps` |
-| De logboeken lezen | `docker compose logs -f` (stoppen met `Ctrl+C`) |
-| Alles stoppen (data blijft bewaard) | `docker compose down` |
-| Alles stoppen én alle data verwijderen | `docker compose down -v` |
-| Opnieuw starten na wijzigingen | `docker compose up -d --build` |
-
-> ⚠️ `down -v` verwijdert ook de **gehele database** en (bij Authentik) alle
-> aangemaakte gebruikers. Gebruik dit alleen als je echt helemaal opnieuw wil beginnen.
-
-**Problemen?**
-
-| Symptoom | Oplossing |
-| --- | --- |
-| `docker` geeft een fout / "not recognized" | Docker Desktop draait niet. Start Docker Desktop en wacht tot het icoon groen is. |
-| Website toont een fout bij het inloggen, of je eindigt op een Authentik-foutpagina | Controleer of `AUTHENTIK_CLIENT_SECRET` in `.env` exact klopt met het geheim uit stap A3. Daarna: `docker compose down` en opnieuw `docker compose up -d --build`. |
-| `localhost:8000` is niet bereikbaar | `docker compose ps`: is de webapp-container `running`? Kijk met `docker compose logs web` wat er fout is. |
-| Databasefouten (HTTP 500 bij `http://localhost:8000/voorraad`) | De eerste start van MySQL is traag. Wacht een minuut, probeer opnieuw. Als het blijft fouten: `docker compose logs db`. |
-| Authentik reageert niet op `localhost:9000` | Wacht 30 seconden langer, dan `docker compose ps` en `docker compose logs authentik`. |
+> 💡 Because we used `-d`, you can just close the terminal now: the containers
+> keep running in the background as long as Docker Desktop is running. Want to see the log?
+> Then: `docker compose logs -f` (stop with `Ctrl+C`).
 
 ---
 
-## Deel B — De website op de school-VM zetten
+### Step A5 — Useful commands and problems
 
-We doen op de VM **exact hetzelfde** als lokaal: Authentik in de ene map, webapp +
-database in de andere. Het enige verschil is dat de computer Linux is in plaats van
-Windows, en dat anderen de website bereiken via het IP van de VM:
+**Commands you will often need** (run in the folder where the matching
+`docker-compose.yaml` sits: `website\authentik` or `website\webapp`):
+
+| What you want | Command |
+| --- | --- |
+| See which containers are running | `docker compose ps` |
+| Read the logs | `docker compose logs -f` (stop with `Ctrl+C`) |
+| Stop everything (data is kept) | `docker compose down` |
+| Stop everything and delete all data | `docker compose down -v` |
+| Restart after changes | `docker compose up -d --build` |
+
+> ⚠️ `down -v` also deletes the **entire database** and (for Authentik) all
+> created users. Use this only when you really want to start completely fresh.
+
+**Problems?**
+
+| Symptom | Fix |
+| --- | --- |
+| `docker` gives an error / "not recognized" | Docker Desktop is not running. Start Docker Desktop and wait until the icon is green. |
+| The website shows an error at login, or you end up on an Authentik error page | Check that `AUTHENTIK_CLIENT_SECRET` in `.env` exactly matches the secret from step A3. Then: `docker compose down` and again `docker compose up -d --build`. |
+| `localhost:8000` is not reachable | `docker compose ps`: is the web app container `running`? Check with `docker compose logs web` what is wrong. |
+| Database errors (HTTP 500 on `http://localhost:8000/voorraad`) | The first start of MySQL is slow. Wait a minute, try again. If it keeps failing: `docker compose logs db`. |
+| Authentik does not respond on `localhost:9000` | Wait 30 seconds longer, then `docker compose ps` and `docker compose logs authentik`. |
+
+---
+
+## Part B — Setting up the website on the school VM
+
+On the VM we do **exactly the same** as locally: Authentik in one folder, web app +
+database in the other. The only difference is that the computer is Linux instead of
+Windows, and that others reach the website via the VM's IP:
 `http://10.20.233.15`.
 
-### Stap B1 — Wat heb je nodig op de VM?
+### Step B1 — What do you need on the VM?
 
-De VM is een Linux-computer (Ubuntu 22.04). Je hebt daar nodig:
+The VM is a Linux computer (Ubuntu 22.04). There you need:
 
-1. **Toegang tot de VM** — inloggen via SSH met een account dat rechten heeft
-   (of `sudo`).
-2. **Git** — om het project te downloaden.
-3. **Docker** — de containers starten.
+1. **Access to the VM** — log in via SSH with an account that has privileges
+   (or `sudo`).
+2. **Git** — to download the project.
+3. **Docker** — to start the containers.
 
-> 💡 **Een VM is net een computer binnen een computer.** Je "installeert"
-> software erop precies zoals op een gewone computer, alleen met
-> Linux-commando's in plaats van Windows-installatieprogramma's.
+> 💡 **A VM is just a computer inside a computer.** You "install"
+> software on it exactly like on a regular computer, only with
+> Linux commands instead of Windows installers.
 
 ---
 
-### Stap B2 — Docker en Git installeren op de VM
+### Step B2 — Install Docker and Git on the VM
 
-1. Log in op de VM (via SSH of een lokale terminal):
+1. Log in to the VM (via SSH or a local terminal):
    ```bash
-   ssh <gebruikersnaam>@10.20.233.15
+   ssh <username>@10.20.233.15
    ```
 
-2. Installeer Git (als die er nog niet staat — check eerst met `git --version`):
+2. Install Git (if it is not there yet — check first with `git --version`):
    ```bash
    sudo apt update
    sudo apt install -y git
    ```
 
-3. Installeer Docker met het officiële installatiescript:
+3. Install Docker with the official install script:
    ```bash
    curl -fsSL https://get.docker.com | sudo sh
    ```
-   Dit downloadt Docker en installeert het. Na een paar minuten is het klaar.
+   This downloads Docker and installs it. After a few minutes it is ready.
 
-4. Laat je gebruiker Docker gebruiken zonder telkens `sudo`:
+4. Let your user use Docker without `sudo` every time:
    ```bash
    sudo usermod -aG docker $USER
    ```
-   > ⚠️ **Na deze regel moet je het terminalvenster sluiten en opnieuw
-   > inloggen** (de group-wijziging wordt pas geldig in een nieuwe sessie).
-   > Sluit je SSH-verbinding, en log opnieuw in via `ssh`.
+   > ⚠️ **After this line you must close the terminal window and
+   > log in again** (the group change only takes effect in a new session).
+   > Close your SSH connection and log in again via `ssh`.
 
-5. Controleer:
+5. Check:
    ```bash
    docker --version
    ```
-   Je ziet nu een versienummer. De container-engine draait al automatisch
-   (bij Linux start de Docker-service zichzelf; je hoeft geen "Docker Desktop"
-   te starten zoals op Windows).
+   You now see a version number. The container engine already runs automatically
+   (on Linux the Docker service starts itself; you do not need to start "Docker Desktop"
+   as on Windows).
 
 ---
 
-### Stap B3 — Het project op de VM zetten
+### Step B3 — Put the project on the VM
 
-1. Kies een map waar je het project wil, bijvoorbeeld op je eigen bureaublad:
+1. Choose a folder where you want the project, for example on your home folder:
    ```bash
    cd ~
    ```
 
-2. Kloon het project (zelfde commando als lokaal):
+2. Clone the project (same command as locally):
    ```bash
    git clone git@github.com:VIVES-project-xp/MaterialenBuddy.git
    cd MaterialenBuddy
    ```
 
-   > 💡 **Tip voor later:** als je code wijzigt en die wijziging ook op de VM
-   > wilt, typ je in de projectmap op de VM:
+   > 💡 **Tip for later:** if you change code and want that change on the VM
+   > too, type in the project folder on the VM:
    > ```bash
    > git pull
    > docker compose up -d --build
    > ```
-   > Zo haal je de nieuwste code en herbouw je de containers.
+   > This fetches the newest code and rebuilds the containers.
 
 ---
 
-### Stap B4 — Authentik op de VM starten
+### Step B4 — Start Authentik on the VM
 
-Dit is letterlijk hetzelfde als stap A2, maar met Linux-padnamen:
+This is literally the same as step A2, but with Linux path names:
 
 ```bash
 cd website/authentik
 docker compose up -d
 ```
 
-Wacht een halve minuut, en open **van een computer die verbonden is met het
-schoollnetwerk** in de browser:
+Wait half a minute, and open **from a computer connected to the
+school network** in the browser:
 
 ```text
 http://10.20.233.15:9000/
 ```
 
-Je ziet de **eerste-start-wizard** (zelfde als lokaal). Maak de eerste
-beheerder aan (bijv. `akadmin` met een wachtwoord dat je onthoudt).
+You see the **first-run wizard** (same as locally). Create the first
+administrator (e.g. `akadmin` with a password you remember).
 
-> 💡 **Computers die buiten het schoollnetwerk zitten** bereiken de VM
-> misschien niet. Test vanaf een computer op school, of via een netwerk dat de
-> VM kan bereiken.
+> 💡 **Computers outside the school network** may not be able to reach the VM.
+> Test from a computer at school, or via a network that can reach the VM.
 
-**Controle:**
+**Check:**
 
 ```bash
 docker compose ps
 ```
 
-Je moet `authentik` en `postgres` zien draaien.
+You should see `authentik` and `postgres` running.
 
 ---
 
-### Stap B5 — De toepassing in het VM-beheerpaneel aanmaken
+### Step B5 — Create the application in the VM admin panel
 
-Exact dezelfde stappen als **stap A3**, maar dan op
+Exactly the same steps as **step A3**, but on
 `http://10.20.233.15:9000/if/admin/`:
 
-1. **Providers** → **Add** → **OpenID Provider**, naam `materialenbuddy`, **Save**.
+1. **Providers** → **Add** → **OpenID Provider**, name `materialenbuddy`, **Save**.
 2. **Applications** → **Add**:
    - Name: `materialenbuddy`
    - Provider: `materialenbuddy`
@@ -364,63 +361,63 @@ Exact dezelfde stappen als **stap A3**, maar dan op
      http://10.20.233.15:8000/auth/callback
      http://localhost:8000/auth/callback
      ```
-3. Open de applicatie en **kopieer het Client secret**. Bewaar het.
+3. Open the application and **copy the Client secret**. Store it.
 
 ---
 
-### Stap B6 — De webapp + database op de VM starten
+### Step B6 — Start the web app + database on the VM
 
-1. Ga naar de webapp-map:
+1. Go to the web app folder:
    ```bash
    cd ~/MaterialenBuddy/website/webapp
    ```
 
-2. Maak `.env` aan met de juiste waarden **voor de VM**. Let op: twee regels
-   verschillen van het lokaal voorbeeld!
+2. Create `.env` with the right values **for the VM**. Note: two lines
+   differ from the local example!
 
    ```bash
    cat > .env << 'EOF'
    AUTHENTIK_ISSUER=http://host.docker.internal:9000
    AUTHENTIK_CLIENT_ID=materialenbuddy
-   AUTHENTIK_CLIENT_SECRET=<het client secret uit stap B5>
+   AUTHENTIK_CLIENT_SECRET=<the client secret from step B5>
    AUTHENTIK_REDIRECT_URI=http://10.20.233.15:8000/auth/callback
    WEBAPP_PUBLIC_URL=http://10.20.233.15:8000
-   SESSION_SECRET=<lange willekeurige string>
+   SESSION_SECRET=<long random string>
    SESSION_MAX_AGE_SECONDS=28800
    EOF
    ```
 
-   Waar kom je die lange willekeurige string vandaan? Op Linux:
+   Where do you get that long random string from? On Linux:
    ```bash
    openssl rand -hex 16
    ```
-   Plak de output in de `SESSION_SECRET=`-regel van het bestand.
+   Paste the output into the `SESSION_SECRET=` line of the file.
 
-   **Waarom `host.docker.internal:9000`?** De webapp draait in een container.
-   Vanuit die container is `localhost` *de container zelf*, niet de VM. De
-   speciale naam `host.docker.internal` is de VM gezien vanaf de container.
-   `docker-compose.yaml` zet die al als standaard, maar expliciet is beter.
-   De **redirect URI** blijft wel de echte URL (`10.20.233.15:8000`), want die
-   wordt door de *browser* gebruikt.
+   **Why `host.docker.internal:9000`?** The web app runs in a container.
+   From inside that container, `localhost` is *the container itself*, not the VM. The
+   special name `host.docker.internal` is the VM as seen from the container.
+   `docker-compose.yaml` already sets that as the default, but being explicit is better.
+   The **redirect URI** does stay the real URL (`10.20.233.15:8000`), because that
+   is used by the *browser*.
 
-3. Start alles:
+3. Start everything:
    ```bash
    docker compose up --build
    ```
 
-4. Open van een computer op het schoollnetwerk:
+4. Open from a computer on the school network:
    ```text
    http://10.20.233.15:8000/
    ```
-   Klik **Inloggen** → je belandt op `http://10.20.233.15:9000` → log in met
-   `akadmin` → klaar, de website draait op de VM! 🎉
+   Click **Login** → you end up on `http://10.20.233.15:9000` → log in with
+   `akadmin` → done, the website is running on the VM! 🎉
 
 ---
 
-### Stap B7 — Controle & praktisch gebruik op de VM
+### Step B7 — Checking & practical use on the VM
 
-**De website draait alleen zolang Docker draait.** Na een herstart van de VM
-moet je de containers opnieuw starten. Gebruik hier altijd `-d` (achtergrond):
+**The website only runs as long as Docker is running.** After a VM reboot
+you must start the containers again. Always use `-d` (background) here:
 
 ```bash
 cd ~/MaterialenBuddy/website/authentik
@@ -430,7 +427,7 @@ cd ~/MaterialenBuddy/website/webapp
 docker compose up -d
 ```
 
-**Nieuwe code deployen** (vanuit de projectmap op de VM):
+**Deploy new code** (from the project folder on the VM):
 
 ```bash
 git pull
@@ -438,55 +435,84 @@ cd website/webapp
 docker compose up -d --build
 ```
 
-**Nieuwe gebruikers toevoegen:**
+**Add new users:**
 
-Zie de handleiding [Authentik: een persoon toevoegen](../../research/authentik-gebruiker-toevoegen.md).
-Die handleiding gaat ervan uit dat je de VM op `http://10.20.233.15:9000`
-bereikt, en beschrijft per rol (gewone gebruiker / staff / authentik-admin)
-exact welke knoppen je in het beheerpaneel moet gebruiken.
+See the [Authentik: adding a person](authentik-gebruiker-toevoegen.md) guide.
+That guide assumes you reach the VM on `http://10.20.233.15:9000`, and describes per role
+(regular user / staff / authentik-admin) exactly which buttons you use in the admin panel.
 
-**Handige commando's op de VM** (zelfde als lokaal, maar Linux-syntax):
+**Useful commands on the VM** (same as locally, but with Linux syntax):
 
-| Wat je wilt | Commando |
+| What you want | Command |
 | --- | --- |
-| Zien welke containers draaien | `docker compose ps` |
-| De logboeken lezen (live) | `docker compose logs -f` (stoppen met `Ctrl+C`) |
-| Alles stoppen (data blijft) | `docker compose down` |
-| Opnieuw starten | `docker compose up -d` |
-| Webapp herbouwen na code-wijziging | `docker compose up -d --build` |
-| Alles stoppen + data verwijderen | `docker compose down -v` |
+| See which containers are running | `docker compose ps` |
+| Read the logs (live) | `docker compose logs -f` (stop with `Ctrl+C`) |
+| Stop everything (data is kept) | `docker compose down` |
+| Restart | `docker compose up -d` |
+| Rebuild the web app after a code change | `docker compose up -d --build` |
+| Stop everything + delete data | `docker compose down -v` |
 
 ---
 
-## Deel C — Het hele plaatje in één oogopslag
+## Part C — The whole picture at a glance
 
 ```text
 +------------------------------------------------------+
-|  Browser (op een computer op het schoollnetwerk)     |
+|  Browser (on a computer on the school network)       |
 |  - website:  http://10.20.233.15:8000                |
-|  - inloggen: http://10.20.233.15:9000                |
+|  - login:    http://10.20.233.15:9000                |
 +------------------------------------------------------+
-              |  (HTTP door de poorten 8000 en 9000 van de VM)
+              |  (HTTP through the VM's ports 8000 and 9000)
 +------------------------------------------------------+
-|  School-VM (Linux) — Docker draait hier              |
+|  School VM (Linux) — Docker runs here                |
 |                                                      |
 |  Containers (website/authentik/docker-compose.yaml): |
-|   - authentik  → poort 9000  (inlogsysteem)          |
-|   - postgres   → intern     (data van authentik)     |
+|   - authentik  → port 9000  (login system)           |
+|   - postgres   → internal   (data for authentik)     |
 |                                                      |
 |  Containers (website/webapp/docker-compose.yaml):    |
-|   - web        → poort 8000  (de website zelf)       |
-|   - db         → intern     (MySQL met de voorraad)  |
+|   - web        → port 8000  (the website itself)     |
+|   - db         → internal   (MySQL with the stock)   |
 +------------------------------------------------------+
 ```
 
-**Een gebruiker die de website wil inloggen** heeft alleen nodig:
+**A user who wants to log in to the website** only needs:
 
-1. Een browser met toegang tot het IP van de VM.
-2. Een account dat iemand (een authentik-admin) heeft aangemaakt via
-   [de handleiding](../../research/authentik-gebruiker-toevoegen.md).
-3. Het adres `http://10.20.233.15:8000` in de browser.
+1. A browser with access to the VM's IP.
+2. An account that someone (an authentik-admin) created via
+   [the guide](authentik-gebruiker-toevoegen.md).
+3. The address `http://10.20.233.15:8000` in the browser.
 
 ---
 
+## Frequently asked questions
 
+**Q: Do I have to "activate" anything or start a service on the VM after a reboot?**
+A: The containers do not start automatically after a reboot. In the two folders
+(authentik + web app) type: `docker compose up -d`. Together that takes a minute.
+
+**Q: I change code locally — how does that change get onto the VM?**
+A: You commit your changes to GitHub, and on the VM you type in the project folder:
+`git pull`, and then in `website/webapp`: `docker compose up -d --build`. The
+web app container is then rebuilt with the new code.
+
+**Q: Can I use *one* command on the VM that starts everything?**
+A: Not yet, but you can write a `start.sh` in `website/` yourself with the two
+`docker compose up -d` commands. That is not required, just a handy bonus.
+
+**Q: Why two `.env` files (one local, one on the VM) — and why different values?**
+A: The local web app talks to `http://localhost:9000` (Authentik sits on the
+same computer). On the VM the web app container talks to
+`http://host.docker.internal:9000`, and the browser uses
+`http://10.20.233.15:8000` as the public URL. Each `.env` describes the
+environment it is in.
+
+**Q: May I use the same `SESSION_SECRET` on the VM and locally?**
+A: No problem, but it is cleaner to use two different ones — then session
+cookies cannot accidentally be valid in both environments.
+
+**Q: I want to run the website on a third computer (e.g. another VM). Does
+that work?**
+A: Yes, exactly the same steps as in Part B. Only change the URLs to that
+computer's IP, and add the matching redirect URI in the Authentik admin panel
+(Applications → your application → Redirect URIs).

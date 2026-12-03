@@ -1,134 +1,131 @@
-# Authentik: een persoon toevoegen (handleiding voor dummies)
+# Authentik: adding a person (a guide for dummies)
 
-Hier lees je stap voor stap hoe je zelf een nieuwe persoon (gebruiker) toevoegt aan jullie
-authentik-installatie, op twee manieren:
+Here you read, step by step, how you yourself can add a new person (user) to your
+authentik installation, in a few ways:
 
-1. **Gewone gebruiker** — mag inloggen op de webapp, maar mag niets administratieven.
-2. **Staff** — mag bovenop die webapp-toegang ook de voorraad/beheerfuncties gebruiken.
-3. **authentik-admin** — mag ook het authentik-beheerpaneel openen en zelf mensen toevoegen.
+1. **Regular user** — may log in to the web app, but may do nothing administrative.
+2. **Staff** — may, on top of that web app access, also use the stock/management functions.
+3. **authentik-admin** — may also open the authentik admin panel and add people themselves.
 
-> Dit werkt in jullie setup op de school-VM (`http://10.20.233.15:9000`). Zet je webapp
-> later op een andere URL? Dan wordt het de URL waar jullie authentik live staat, de
-> stappen zijn identiek.
-
----
-
-## 0. Waar begin ik?
-
-Jullie authentik draait op:
-
-- Beheerpaneel (admin UI): `http://10.20.233.15:9000/if/admin/`
-- Inlog-pagina: `http://10.20.233.15:9000/`
-
-Om iemand toe te voegen heb je iemand nodig die **al** in de groep `authentik Admins` zit
-(zoals `akadmin`). Een gewone gebruiker kan dit niet zelf.
-
-**Inloggen in het beheerpaneel:**
-
-1. Ga naar `http://10.20.233.15:9000/if/admin/`
-2. Log in met een account dat in de groep `authentik Admins` zit (bijv. `akadmin`).
-3. Je ziet nu het dashboard van authentik.
-
-
-
-## 1. Een gewone gebruiker toevoegen
-
-Dit is de basis. Elke persoon die op de webapp mag inloggen heeft dit nodig.
-
-1. In het authentik-beheerpaneel: klik links in het menu op **Directory**.
-2. Klik op **Users** (je ziet nu de lijst met alle gebruikers).
-3. Bovenin de lijst klik je op **New user** (blauwe knop).
-4. Vul in het venster:
-   - **Gebruiksnaam**: de volledige naam van de persoon (bijv. `Jens Peeters`).
-     - Dit mag niet dubbel zijn met een bestaande username.
-   - Vink **Understand the implications of creating the user without setting a password** NIET aan
-     als je meteen een wachtwoord wilt zetten (zie stap 5).
-   - Klik **Save**.
-5. De gebruiker staat nu in de lijst. Klik op de username om het profiel open te doen.
-6. Scroll naar beneden naar de sectie **Password**:
-   - Klik **Wachtwoord instellen** (of vink aan dat je het wachtwoord nu wilt instellen).
-   - Vul een tijdelijk wachtwoord in (voldoet aan: minimaal 10 tekens, letters + cijfers +
-     speciaal tekens, mag geen woord uit woordenlijst zijn).
-   - Klik **Save**.
-7. Geef het tijdelijk wachtwoord aan de persoon. Bij de eerste login op de webapp wordt die
-   gevraagd om het te wijzigen (standaard gedrag van authentik).
-
-**Klaar.** Deze persoon kan nu inloggen op `http://10.20.233.15:8000/auth/login` en ziet de
-gewone voorraadlijst, maar **geen** knoppen voor aanvullen/uitfaseren.
+> This works in your setup on the school VM (`http://10.20.233.15:9000`). Put your web app
+> on a different URL later? Then it becomes the URL where your authentik is live; the
+> steps are identical.
 
 ---
 
-## 2. Een staff-lid toevoegen
+## 0. Where do I start?
 
-Staff is een gebruiker mét bijkomende rechten in de webapp (voorraad aanvullen, medicijnen
-toevoegen/uitfaseren). Jullie webapp herkent staff op twee manieren:
+Your authentik runs on:
 
-- Het `staff: true` claim dat authentik toevoegt bij login.
-- Of een groep genaamd `staff` in de token.
+- Admin panel (admin UI): `http://10.20.233.15:9000/if/admin/`
+- Login page: `http://10.20.233.15:9000/`
 
-Beide mechanismes werken in jullie setup (de scope-expressie keert `staff: true` terug voor
-leden van `authentik Admins` **én** de groep `staff`). Het meest expliciete en duidelijkste
-is de groep `staff` toevoegen.
+To add someone you need someone who is **already** in the `authentik Admins` group
+(such as `akadmin`). A regular user cannot do this themselves.
 
-**Stappen (na het toevoegen van de gebruiker uit sectie 1):**
+**Logging in to the admin panel:**
 
-1. Ga terug naar **Directory → Users**.
-2. Klik op de username van de persoon die je net toevoegde.
-3. In het gebruikersprofiel zoek je de sectie **Groups**.
-4. Klik **Add Group**.
-5. Zoek de groep **`staff`** in de lijst en selecteer haar.
-6. Klik **Save**.
-
-> 💡 Je kunt dit ook omgekeerd doen: ga naar **Directory → Groups**, open de groep `staff`,
-> tab **Users**, en klik daar **Add to existing group**.
-
-**Klaar.** Wanneer de persoon de volgende keer inlogt op de webapp, ziet die de staff-knoppen.
-
-⚠️ De persoon moet **uitloggen en opnieuw inloggen** op de webapp om de verandering te zien.
-Een sessie die al gelogen is gebruikt de oude claims.
+1. Go to `http://10.20.233.15:9000/if/admin/`
+2. Log in with an account that is in the `authentik Admins` group (e.g. `akadmin`).
+3. You now see the authentik dashboard.
 
 ---
 
-## 3. Een authentik-admin toevoegen
+## 1. Adding a regular user
 
-Een authentik-admin mag het beheerpaneel openen, gebruikers aanmaken, groepen beheren,
-providers, flows, mappen, … Kort gezegd: alles wat in het `if/admin/` paneel staat.
+This is the basics. Every person who may log in to the web app needs this.
 
-In jullie installatie is dit de groep **`authentik Admins`** (let op hoofdletters en spatie —
-dat is de exacte naam die authentik bij een frisse installatie maakt).
+1. In the authentik admin panel: click **Directory** in the left menu.
+2. Click on **Users** (you now see the list of all users).
+3. At the top of the list you click **New user** (blue button).
+4. Fill in the window:
+   - **Name**: the full name of the person (e.g. `Jens Peeters`).
+     - This may not be duplicated by an existing username.
+   - Do **not** tick **Understand the implications of creating the user without setting a password**
+     if you want to set a password right away (see step 5).
+   - Click **Save**.
+5. The user is now in the list. Click on the username to open the profile.
+6. Scroll down to the **Password** section:
+   - Click **Set password** (or tick that you want to set the password now).
+   - Fill in a temporary password (meets: at least 10 characters, letters + digits +
+     special characters, may not be a word from a dictionary).
+   - Click **Save**.
+7. Give the temporary password to the person. On their first login on the web app they are
+   asked to change it (default authentik behavior).
 
-**Stappen (na het toevoegen van de gebruiker uit sectie 1):**
+**Done.** This person can now log in on `http://10.20.233.15:8000/auth/login` and sees the
+regular stock list, but **no** buttons for restocking/phasing out.
 
-1. Ga naar **Directory → Groups**.
-2. Zoek de groep **`authentik Admins`** en klik erop open.
-3. Tab **Users** bovenin.
-4. Klik **Add to existing group**.
-5. Zoek de username van de persoon, selecteer, **Save**.
+---
 
-**Of via het gebruikersprofiel:** profiel openen → sectie **Groups** → **Add Group** →
+## 2. Adding a staff member
+
+Staff is a user with additional rights in the web app (restock, add/phase out medicines).
+Your web app recognizes staff in two ways:
+
+- The `staff: true` claim that authentik adds at login.
+- Or a group called `staff` in the token.
+
+Both mechanisms work in your setup (the scope expression returns `staff: true` for
+members of `authentik Admins` **and** the `staff` group). The most explicit and clearest
+is to add the `staff` group.
+
+**Steps (after adding the user from section 1):**
+
+1. Go back to **Directory → Users**.
+2. Click on the username of the person you just added.
+3. In the user profile, look for the **Groups** section.
+4. Click **Add Group**.
+5. Find the group **`staff`** in the list and select it.
+6. Click **Save**.
+
+> 💡 You can also do this the other way around: go to **Directory → Groups**, open the `staff` group,
+> tab **Users**, and click **Add to existing group** there.
+
+**Done.** When the person logs in to the web app the next time, they see the staff buttons.
+
+⚠️ The person must **log out and log back in** on the web app to see the change.
+A session that is already logged in uses the old claims.
+
+---
+
+## 3. Adding an authentik-admin
+
+An authentik-admin may open the admin panel, create users, manage groups,
+providers, flows, maps, … In short: everything that is in the `if/admin/` panel.
+
+In your installation this is the group **`authentik Admins`** (note the capital letters and the space —
+that is the exact name authentik creates on a fresh install).
+
+**Steps (after adding the user from section 1):**
+
+1. Go to **Directory → Groups**.
+2. Find the group **`authentik Admins`** and click on it to open it.
+3. Tab **Users** at the top.
+4. Click **Add to existing group**.
+5. Find the username of the person, select, **Save**.
+
+**Or via the user profile:** open the profile → section **Groups** → **Add Group** →
 `authentik Admins` → **Save**.
 
-**Gevolgen:**
+**Consequences:**
 
-- Deze persoon mag `http://10.20.233.15:9000/if/admin/` openen en zelf nieuwe gebruikers
-  toevoegen (zoals je zelf doet met deze handleiding).
-- Deze persoon krijgt automatisch ook `staff: true` in de webapp (zie de scope-expressie),
-  dus die heeft ook alle staff-knoppen.
+- This person may open `http://10.20.233.15:9000/if/admin/` and add new users
+  themselves (as you do yourself with this guide).
+- This person automatically also gets `staff: true` in the web app (see the scope expression),
+  so they also have all the staff buttons.
 
-⚠️ Dit is een **grote macht**. Doe dit alleen met mensen die je volledig vertrouwt.
+⚠️ This is a **big power**. Do this only with people you fully trust.
 
 ---
 
-## 4. Het hele plaatje in één oogopslag
+## 4. The whole picture at a glance
 
-| Rol | Wat die mag | Hoe je het doet |
+| Role | What they may | How you do it |
 |---|---|---|
-| Gewone gebruiker | Alleen inloggen en voorraad bekijken | Alleen gebruiker aanmaken (sectie 1) |
-| Staff | Bovenop: voorraad aanvullen, medicijnen beheren | Gebruiker + groep `staff` (sectie 2) |
-| authentik-admin | Bovenop: beheerpaneel, zelf mensen toevoegen | Gebruiker + groep `authentik Admins` (sectie 3) |
+| Regular user | Only log in and view stock | Only create the user (section 1) |
+| Staff | On top: restock, manage medicines | User + group `staff` (section 2) |
+| authentik-admin | On top: admin panel, add people themselves | User + group `authentik Admins` (section 3) |
 
-Je kunt ook combinaties: iemand die zowel in `staff` als in `authentik Admins` zit heeft
-beide rechten. Iemand die in géén van beide zit, is gewoon een gebruiker.
-
-
-
+You can also combine: someone who is in both `staff` and `authentik Admins` has
+both rights. Someone who is in neither is just a regular user.
