@@ -1,7 +1,7 @@
 """Real robot, navigation: hardware_base (robot_state_publisher + LiDAR + relays) + map_server + AMCL + Nav2 + RViz.
 
 The map is created beforehand with `mapping.launch.py` (teleoperation) and saved with scripts/save_map.sh.
-Here the robot navigates on it with AMCL.
+Here the robot navigates on it with AMCL: the map is not updated and slam_toolbox does not run.
 
 AMCL needs to know where the robot is at startup. By default (set_initial_pose:=true) it places it at
 initial_x/y/yaw, which defaults to 0,0,0 = the map origin, i.e. the point the map was started from
@@ -62,7 +62,6 @@ def generate_launch_description():
             "initial_y": LaunchConfiguration("initial_y"),
             "initial_yaw": LaunchConfiguration("initial_yaw"),
             "odom_topic": "odom_reliable",
-            "live_mapping": LaunchConfiguration("live_mapping"),
             "lidar_model": LaunchConfiguration("lidar_model"),
         }.items(),
     )
@@ -86,9 +85,6 @@ def generate_launch_description():
                 description="true = AMCL starts at initial_x/y/yaw (by default the map origin, the dock). "
                 "false = set the pose with 2D Pose Estimate in RViz.",
             ),
-            DeclareLaunchArgument(
-                "live_mapping", default_value="true",
-                description="true = slam_toolbox keeps updating the map while navigating; false = static map + AMCL."),
             DeclareLaunchArgument("initial_x", default_value="0.0"),
             DeclareLaunchArgument("initial_y", default_value="0.0"),
             DeclareLaunchArgument("initial_yaw", default_value="0.0"),
