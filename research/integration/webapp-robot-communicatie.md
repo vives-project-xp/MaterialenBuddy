@@ -1,168 +1,98 @@
-# Webapp ↔ Raspberry Pi: communicatie-idee
+# Research proposal for web app and robot communication
 
-Kort idee over hoe de webapp en de Raspberry Pi in de robot met elkaar communiceren.
-**Al de robot-logica (ROS, navigatie, waar hij precies moet rijden) zit in de Pi zelf.**
-Wij bouwen hier alleen de verbinding: de webapp zegt *"ga naar lokaal X"*, de Pi doet
-het en meldt terug wat er gebeurt. De Pi behandelen we dus als een **zwarte doos**.
+**Research only.** This document explores a proposed connection between the web app and the robot's Raspberry Pi. The proposal still needs implementation and testing.
 
----
+The web app sends a destination such as room B302. The Raspberry Pi handles ROS and navigation locally and reports the robot's progress. The web app manages the delivery record. The two components communicate through a small REST API.
 
-## 1. Doel
+## 1. Goal
 
-Nu draait de levering in de webapp in een **simulatie** (na 5 seconden "aangekomen").
-Het doel: de webapp doorgeven naar welk lokaal de robot moet, en de echte status
-terugkrijgen, zodat we de simulatie weglaten.
+The web app currently simulates a delivery by marking it as arrived after five seconds. The proposed integration would send the destination to the robot and display the actual delivery status.
 
-```
-webapp ── "ga naar B302" ──▶  Raspberry Pi  ──(eigen ROS-logica)──▶ robot
-webapp ◀── "onderweg / aangekomen" ──  Raspberry Pi
+```text
+Web app -- "Go to B302" --> Raspberry Pi -- ROS --> Robot
+Web app <-- "En route / Arrived" -- Raspberry Pi
 ```
 
-De webapp doet **niet** met ROS. De Pi doet **niet** met de database. Ze praten
-alleen met elkaar via een klein REST-protocol.
+## 2. Existing components
 
----
+- The FastAPI web app runs in Docker. Its `leveringen` table has a `status` enum with the values `aangevraagd` (requested), `onderweg` (en route), `aangekomen` (arrived), `geannuleerd` (cancelled), and `fout` (error).
+- The web app already provides `GET /leveringen/{id}` for retrieving a delivery and its status.
+- Tailscale is installed on the Raspberry Pis. Example devices are `robot1` at `10.10.216.115` and `robot2` at `10.10.235.148`.
 
-## 2. Wat er al is
+## 3. Network
 
-- **Webapp (FastAPI/Docker):** heeft al een `leveringen`-tabel met een `status`-ENUM die
-  precies op de flow past: `aangevraagd`, `onderweg`, `aangekomen`, `geannuleerd`, `fout`.
-  Er is al een `GET /leveringen/{id}` om de status op te halen.
-- **De Pi's** hebben vaste namen via **Tailscale** (al geïnstalleerd, "privately connected
-  via tailscale"). Bijv. `robot1` = `10.10.216.115`, `robot2` = `10.10.235.148`.
+The web app runs on an online VM, and the robot's Raspberry Pi is on the lab network. The proposal places both devices on the same private Tailscale network so they can reach each other by hostname.
 
----
+- Add the VM to the same Tailscale network as the Raspberry Pis.
+- Use Tailscale hostnames such as `robot1.<tailscale>` for API calls. The same setup can be used whether the VM is hosted remotely or locally.
+- If a direct peer-to-peer connection is unavailable, Tailscale can relay the traffic. Check connectivity and latency during testing.
 
-## 3. Over welk netwerk?
+## 4. Proposed API
 
-De webapp komt te draaien op een **VM die online staat**; de Pi zit in de robot op het
-lokale lab-netwerk. De twee zitten dus **niet in hetzelfde netwerk** — de VM kan de Pi op
-het lokale netwerk niet zomaar bereiken.
+The web app and Raspberry Pi would exchange REST requests over HTTPS.
 
-Daarom is **Tailscale hier de basis**, niet alleen een keuze:
+### Send a delivery command from the web app to the Raspberry Pi
 
-- VM én Pi in dezelfde private mesh → ze zien elkaar als buren, onafhankelijk van waar de
-  VM fysiek staat.
-- Geen firewall-poorten openen op de VM nodig; stabiele namen (bijv. `robot1.<tailscale>`).
-- Werkt óf de VM online/cloud staat óf lokaal — het protocol blijft identiek.
-- Tailscale staat op de Pi's al; de VM krijgt hem er een keer bij.
+The web app sends the delivery ID and destination to the Raspberry Pi using its Tailscale hostname.
 
-> Kanttekening: staat de Pi of de VM achter een strikte NAT waar P2P niet lukt, dan
-> relayt Tailscale via diens servers. Werkt nog steeds, alleen iets traag — één keer testen is genoeg.
-
-Het adres van de Pi en van de VM verandert hiermee van lokaal IP naar hun Tailscale-naam;
-de rest van het idee (protocol, push, status) blijft ongewijzigd.
-
----
-
-## 4. Hoe communiceren ze (het protocol)
-
-We gebruiken **REST over HTTP** — dezelfde technologie als de webapp zelf. Geen extra
-infrastructuur, geen MQTT-broker, geen WebSocket.
-
-Twee kleine endpoints, allebei over HTTP:
-
-**a) Webapp → Pi: de opdracht versturen**
-De webapp POST een opdracht naar de Pi (via diens Tailscale-naam):
-```
+```text
 POST https://robot1.<tailscale>:8000/opdracht
 { "levering_id": 12, "bestemming": "B302" }
 ```
-Daarna is de Pi aan het werk (zijn eigen ROS-logica).
 
-**b) Pi → webapp: de status terugsturen**
-Zodra de robot onderweg is / aangekomen is / een fout geeft, POST de Pi de status terug
-(via de Tailscale-naam van de VM):
-```
+The Raspberry Pi passes the destination to its local ROS navigation logic.
+
+### Report the delivery status from the Raspberry Pi to the web app
+
+The Raspberry Pi sends a status update when the robot starts moving, arrives, or encounters an error.
+
+```text
 PUT https://<vm>.<tailscale>/leveringen/12/status
 { "status": "onderweg" }
 ```
-De webapp updatet de `leveringen`-rij; de frontend toont daarna de echte status
-(i.p.v. de 5-seconden-timer).
 
-> Beide richtingen zijn dus een simpel HTTP-call. De enige nieuwe code in de webapp is
-> die ene status-endpoint (`PUT /leveringen/{id}/status`) — de `status`-waarden zijn er al.
+The web app updates the delivery record, and the frontend retrieves the current status.
 
----
+## 5. Push or polling
 
-## 5. Wie spreekt wie aan: push of poll?
+- **Push (proposed).** The web app sends `POST /opdracht` as soon as it saves a delivery request.
+- **Polling.** The Raspberry Pi checks the web app for new deliveries every few seconds. A new request may wait until the next check.
 
-Een keuze: wie zet de eerste stap bij de opdracht?
+If the Raspberry Pi is temporarily unreachable, the delivery stays at `aangevraagd` so the web app can retry later. The Raspberry Pi reports status changes through `PUT /leveringen/{id}/status`.
 
-- **Push (aangenaan) ✅** — de webapp stuurt de opdracht direct naar de Pi op het moment
-  dat de levering wordt aangevraagd. Eén extra HTTP-call, direct resultaat.
-- **Polling** — de Pi checkt elke paar seconden de webapp op nieuwe leveringen. Simpel en
-  robuust, maar met een klein vertraging-venster.
+## 6. Delivery status flow
 
-**Aanbeveling: push.** De webapp heeft de levering net aangemaakt; die stuurt dan meteen
-`POST /opdracht` naar de Pi. Als de Pi even niet bereikbaar is, blijft de levering in de
-DB op status `aangevraagd` en kan de webapp de opdracht later alsnog (her)sturen — dat is
-je ingebouwde "queue". De **status** stroomt in beide richtingen dezelfde manier terug:
-de Pi POST het naar `PUT /leveringen/{id}/status`.
+| Step | Actor | Action | Stored status |
+| --- | --- | --- | --- |
+| 1 | Staff member | Requests a delivery in the web app | `aangevraagd` |
+| 2 | Web app | Saves the delivery and sends `POST /opdracht` to the Raspberry Pi | `aangevraagd` |
+| 3 | Raspberry Pi | Starts navigation and reports that the robot is en route | `onderweg` |
+| 4 | Raspberry Pi | Reports that the robot has arrived | `aangekomen` |
+| 4b | Raspberry Pi | Reports an error or timeout | `fout` |
 
----
+The web app records the initial request. The Raspberry Pi reports subsequent delivery status changes, which the frontend displays.
 
-## 6. Status-flow (past op bestaande `leveringen.status`)
+## 7. Machine-to-machine authentication
 
-| Stap | Wie | Actie | `status` |
-|:--|:--|:--|:--|
-| 1 | Personeel | Vraagt levering aan in webapp | `aangevraagd` |
-| 2 | Webapp | Slaat op + stuurt `POST /opdracht` naar de Pi | `aangevraagd` |
-| 3 | Pi | Begint de robot te sturen, meldt `onderweg` | `onderweg` |
-| 4 | Pi | Robot arriveert, meldt `aangekomen` | `aangekomen` |
-| 4b | Pi | Fout/timeout, meldt `fout` | `fout` |
+The existing Authentik/OIDC login handles users signing in through a browser. For status updates from the Raspberry Pi, the proposal uses a dedicated API key.
 
-Alleen de **webapp** wijst hierin iets toe (stap 1); de overige statussen stuurt de **Pi**
-terug. De frontend hoeft alleen nog de echte status op te halen i.p.v. te simuleren.
+- Store the API key on the Raspberry Pi, for example in an `.env` file.
+- Include the key in requests to the web app using the header `X-API-Key: <key>`.
+- Require a valid key on the status endpoint.
+- Send status updates over HTTPS to the VM's private Tailscale hostname. The VM can use a reverse proxy with a TLS certificate.
 
----
+## 8. Proposed web app changes
 
-## 7. Veiligheid (machine-to-machine)
+1. Add `PUT /leveringen/{id}/status` and require a valid API key.
+2. After `POST /leveringen` saves a delivery, send `POST /opdracht` to the Raspberry Pi with `levering_id` and `bestemming`.
+3. Replace the five-second frontend simulation with the status retrieved from the web app.
 
-De bestaande login (Authentik/OIDC) is voor **mensen in een browser**. De Pi is een
-**machine** en heeft geen sessie. Eenvoudige oplossing:
+## 9. Open questions
 
-- De Pi krijgt een eigen **API-key** (een geheime string, bijv. in een `.env` op de Pi).
-- Die stuurt de Pi mee in elke call: header `X-API-Key: <sleutel>`.
-- De webapp checkt op de machine-to-machine-endpoints (status) of die key klopt.
+- Will the web app use one robot or both? If it uses both, how will it select the right Raspberry Pi for each delivery?
+- When should the Raspberry Pi report `aangekomen`? Is reaching the waypoint enough, or does the robot need to perform another step?
+- Should machine-to-machine authentication use an API key or Authentik client credentials?
 
-**Belangrijker nu dat de webapp online staat** (VM): vóór draaide de webapp lokaal
-(alleen bereikbaar op localhost). Nu staat hij bereikbaar voor iedereen →
+## 10. Summary
 
-- de **API-key** wordt echt essentieel; de `status`-endpoint moet **niet** open zonder die key.
-- ga over op **HTTPS/TLS** in plaats van puur HTTP (bijv. reverse proxy + certificaat voor de
-  VM; de Pi praat dan met `https://<vm-tailscale>`).
-- de Pi spreekt de VM aan via diens **Tailscale-naam** (privé mesh), niet via een publiek IP.
-
----
-
-## 8. Wat er in de webapp verandert (korte lijst)
-
-1. Eén nieuw endpoint: `PUT /leveringen/{id}/status` (alleen met geldige API-key).
-2. Bij `POST /leveringen`: na het opslaan, een `POST /opdracht` naar de Pi
-   (via diens Tailscale-naam), met `levering_id` + `bestemming`.
-3. Frontend: de 5-seconden-simulatie vervangen door het ophalen van de echte status.
-
-Alles andere (voorraad, medicijnen, auth voor mensen) blijft zoals het is.
-
----
-
-## 9. Openstaande vragen
-
-- **Eén robot of beide tegelijk?** Beïnvloedt enkel hoe de webapp de juiste Pi aanspreekt
-  (bijv. robot1 voor de ene locatie, robot2 voor de andere).
-- **Wat is "aangekomen"?** Alleen waypoint bereikt, of ook nog een extra stap na aankomst?
-- **Auth:** API-key (boven) of client-credentials via Authentik?
-
----
-
-## 10. Samenvatting
-
-- De Pi is een **zwarte doos** die zijn eigen ROS-logica draait.
-- **Netwerk:** webapp staat op een **online VM**, Pi op het lokale net → **Tailscale** verbindt
-  ze privé en stabiel; verkeer over **HTTPS**.
-- **Protocol:** REST/HTTP in twee richtingen:
-  - webapp → Pi: `POST /opdracht` (welke bestemming)
-  - Pi → webapp: `PUT /leveringen/{id}/status` (onderweg / aangekomen / fout)
-- **Wie start:** push — de webapp stuurt de opdracht direct; status stroomt terug.
-- **Auth:** API-key op de machine-to-machine-calls.
+The proposed integration uses HTTPS over Tailscale. The web app pushes delivery commands to the Raspberry Pi, which handles navigation with ROS and sends status updates back. The proposed status endpoint requires an API key.
