@@ -6,7 +6,7 @@ running **ROS 2 Jazzy**.
 The robot does three things:
 
 1. **Maps** a space with `slam_toolbox`, driven by teleoperation.
-2. **Navigates** autonomously with Nav2, on a fixed map (AMCL) or a live one (`slam_toolbox`). Goals are given from RViz.
+2. **Navigates** autonomously with Nav2 on a saved map, localizing with AMCL. Goals are given from RViz.
 3. It is **simulated** first in Gazebo Harmonic.
 
 ## Choose your setup
@@ -205,29 +205,21 @@ scripts/save_map.sh map_name --pull user@pi-host  # if you run it from another m
 ```
 
 This generates four files in `maps/`: `map_name.yaml` and `map_name.pgm` (the image, for navigating) and `map_name.posegraph` and
-`map_name.data` (the slam_toolbox pose graph). They are local files: they are not pushed to the repository.
+`map_name.data` (the slam_toolbox pose graph, kept to resume mapping later). They are local files: they are not pushed
+to the repository.
 
 ### 7. Navigate
 
-There are two modes, selected with `live_mapping`. In both, the goal is given with RViz's **2D Goal Pose** tool.
+Mapping and navigating are two separate steps: first [map and save](#6-map), then navigate on the saved map. Close
+`mapping.launch.py` before you start. While navigating, `map_server` serves the saved map and AMCL localizes the robot on
+it. The map is not updated: new obstacles are handled by the Nav2 costmaps. Only `map_name.yaml` and `map_name.pgm` are
+needed.
 
-| | Fixed map | Live map |
-| --- | --- | --- |
-| Argument | `live_mapping:=false` | `live_mapping:=true` (default) |
-| Localization | `map_server` + AMCL | `slam_toolbox` |
-| Saved map is updated while navigating | No (new obstacles are handled by the Nav2 costmaps) | Yes, in memory |
-| Initial pose | Launch arguments or **2D Pose Estimate** | Launch arguments only |
-| Files needed in `maps/` | `.yaml` and `.pgm` | `.yaml`, `.posegraph` and `.data` |
-
-Run the launch commands on the Pi, from `robot_code/`. On your PC, open RViz with `scripts/rviz_remote.sh navigation`.
-
-#### Fixed map
-
-Use this mode when the robot can start anywhere and the environment does not need to be remapped.
+Run the launch command on the Pi, from `robot_code/`. On your PC, open RViz with `scripts/rviz_remote.sh navigation`.
 
 ```bash
 ros2 launch mrobot_bringup navigation.launch.py map_yaml:=$PWD/maps/map1.yaml lidar_model:=rplidar_c1 rviz:=false \
-  live_mapping:=false set_initial_pose:=false
+  set_initial_pose:=false
 ```
 
 In RViz:
@@ -238,52 +230,8 @@ In RViz:
 3. Drive and turn the robot slowly with the keyboard so AMCL can refine the pose.
 4. Send the goal with **2D Goal Pose**.
 
-If the robot always starts at the map origin, facing the same way as when you started mapping, you can leave out
-`set_initial_pose:=false`: it then starts at `initial_x/y/yaw` (`0 0 0` by default).
-
-#### Live map
-
-Use this mode to navigate and keep updating the map at the same time. **The initial pose must be correct:** otherwise
-new scans can be added in the wrong place and corrupt the map. **2D Pose Estimate** does not correct the pose in this mode.
-
-**Starting at the map origin:** put the robot where you started mapping (normally the dock), facing the same way, and run:
-
-```bash
-ros2 launch mrobot_bringup navigation.launch.py map_yaml:=$PWD/maps/map1.yaml lidar_model:=rplidar_c1 rviz:=false \
-  live_mapping:=true
-```
-
-**Starting somewhere else:** find the pose with AMCL first.
-
-1. Start the [fixed map](#fixed-map) mode, set the pose and drive until the LiDAR points line up with the walls.
-2. Stop the robot and, before closing the launch, read its pose:
-
-   ```bash
-   ros2 topic echo /r2/amcl_pose --once --qos-durability transient_local --qos-reliability reliable
-   ```
-
-3. Calculate the yaw in radians, replacing `Z` and `W` with `orientation.z` and `orientation.w`:
-
-   ```bash
-   python3 -c "import math; print(2*math.atan2(Z, W))"
-   ```
-
-4. Close the launch **without moving the robot** and start the live mode with your values (these are an example):
-
-   ```bash
-   ros2 launch mrobot_bringup navigation.launch.py map_yaml:=$PWD/maps/map1.yaml lidar_model:=rplidar_c1 rviz:=false \
-     live_mapping:=true initial_x:=1.25 initial_y:=-0.40 initial_yaw:=1.57
-   ```
-
-5. Before sending a goal, check in RViz that the LiDAR points line up with the map. If they do not, close the launch
-   and do not save that map.
-
-The updates are not saved automatically. To keep them, save the map while the launch is running, with a new name so the
-original is preserved:
-
-```bash
-scripts/save_map.sh map2
-```
+If the robot always starts at the map origin (normally the dock), facing the same way as when you started mapping, you
+can leave out `set_initial_pose:=false`: it then starts at `initial_x/y/yaw` (`0 0 0` by default).
 
 ### Launch arguments
 
@@ -294,7 +242,6 @@ scripts/save_map.sh map2
 | `laser_yaw` | mapping, navigation | Overrides the profile rotation (rad). `-1.5707963` was used with the real LD19 |
 | `robot_namespace` | real robot | [Robot namespace](#1-robot-namespace) (default: `CREATE3_ROBOT_NAMESPACE` or `r2`; empty = none) |
 | `rviz` | all | `false` to not open RViz (on the Pi) |
-| `live_mapping` | navigation | `true` (default): [live map](#live-map); `false`: [fixed map](#fixed-map) |
 | `map_yaml` | navigation | Absolute path to the map `.yaml` (required) |
 
 ## Simulation (on a PC)
@@ -420,13 +367,10 @@ scripts/save_map.sh room --namespace ''                                  # in a 
 
 #### Navigate in the simulation
 
-Close the mapping simulation first. As on the real robot, there are two [navigation modes](#7-navigate):
+Close the mapping simulation first. As on the real robot, navigation uses [AMCL on the saved map](#7-navigate):
 
 ```bash
-# Live map (default)
 ros2 launch mrobot_simulation sim.launch.py nav:=true map_yaml:=$PWD/maps/room.yaml
-# Fixed map (AMCL)
-ros2 launch mrobot_simulation sim.launch.py nav:=true map_yaml:=$PWD/maps/room.yaml live_mapping:=false
 ```
 
 Send the goal with RViz's **2D Goal Pose** tool. The initial pose is the spawn pose (`x`, `y`, `yaw`), so use the same
@@ -434,31 +378,6 @@ starting point as when you made the map.
 
 Other arguments: `headless:=true` (no Gazebo GUI), `x`, `y`, `yaw` (initial pose) and `world` (another `.sdf` world).
 The default world is an 8x8 m room with a divider wall and obstacles.
-
-## Things that are not obvious
-
-- **`scan_resampler`**: the number of readings per revolution of the driver can differ from the profile (the LD19 varies between
-  ~500 and 504), and `slam_toolbox` requires a fixed number. The node publishes `scan` with the profile's `num_beams`, taken from `scan_raw`. It is not needed in simulation.
-- **`odom_relay`**: the Create 3 publishes `odom` with *best effort* QoS and Nav2 asks for *reliable*; the node republishes it on
-  `odom_reliable`. Real robot only.
-- **`cmd_vel_stamper`**: Jazzy's `diff_drive_controller` receives `TwistStamped`, but the teleop and Nav2 publish
-  `Twist`. Simulation only.
-- **`irobot_create_control`**: the official URDF references it when `gazebo:=ignition` is used. It is only needed in simulation.
-- **The Pi's model includes the full Create 3 URDF**, not a minimal one. The Create 3 also publishes its own frames:
-  check that there are no duplicate transforms (`ros2 topic echo /r2/tf_static`).
-
-## Troubleshooting
-
-Places where something is most likely to need adjusting:
-
-- **Model (PC):** `ros2 launch irobot_create_description display.launch.py`. `rviz/model.rviz` still has to be created from RViz.
-- **LiDAR driver build and serial port:** `ls -l /dev/lidar`; if it does not exist, run `lsusb` and check the udev rule identifier.
-- **The scan comes out rotated or mirrored:** adjust `laser_yaw`; for mirroring, `laser_scan_dir` (LD19) or `inverted`
-  (RPLIDAR) in the LiDAR profile.
-- **`slam_toolbox` does not activate:** it is a lifecycle node; the launch configures and activates it. Check `ros2 lifecycle get /r2/slam_toolbox`.
-- **The `.rviz` files** are written by hand: if something is not visible, adjust it in RViz and save the configuration.
-- **Simulation:** that the *spawners* do not time out while the meshes load, that `/odom`, `/tf` and
-  `/joint_states` exist, and that the meshes are found (`GZ_SIM_RESOURCE_PATH`).
 
 ## Third-party code and licenses
 
