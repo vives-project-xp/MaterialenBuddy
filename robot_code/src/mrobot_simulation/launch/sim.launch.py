@@ -1,6 +1,6 @@
 """Gazebo (Harmonic) + simulated Create 3 / LiDAR + slam_toolbox or Nav2 + RViz.
 
-Arguments: world (room.sdf), headless (false), rviz (true), x / y / yaw (spawn pose),
+Arguments: world (P3.sdf), headless (false), rviz (true), x / y / yaw (spawn pose),
 nav (false), map_yaml, lidar_model.
 
 nav:=false (default): slam_toolbox to map with teleoperation.
@@ -197,7 +197,7 @@ def generate_launch_description():
             DeclareLaunchArgument(
                 "world",
                 default_value=PathJoinSubstitution(
-                    [sim_share, "worlds", "room.sdf"]),
+                    [sim_share, "worlds", "P3.sdf"]),
                 description="Path to the Gazebo world (.sdf).",
             ),
             DeclareLaunchArgument(

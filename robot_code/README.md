@@ -362,7 +362,7 @@ source install/setup.bash
 ```bash
 ros2 launch mrobot_simulation sim.launch.py                              # map
 ros2 run teleop_twist_keyboard teleop_twist_keyboard                     # in another terminal
-scripts/save_map.sh room --namespace ''                                  # in a third one; the simulation does not use a namespace
+scripts/save_map.sh P3 --namespace ''                                  # in a third one; the simulation does not use a namespace
 ```
 
 #### Navigate in the simulation
@@ -370,14 +370,14 @@ scripts/save_map.sh room --namespace ''                                  # in a 
 Close the mapping simulation first. As on the real robot, navigation uses [AMCL on the saved map](#7-navigate):
 
 ```bash
-ros2 launch mrobot_simulation sim.launch.py nav:=true map_yaml:=$PWD/maps/room.yaml
+ros2 launch mrobot_simulation sim.launch.py nav:=true map_yaml:=$PWD/maps/P3.yaml
 ```
 
 Send the goal with RViz's **2D Goal Pose** tool. The initial pose is the spawn pose (`x`, `y`, `yaw`), so use the same
 starting point as when you made the map.
 
 Other arguments: `headless:=true` (no Gazebo GUI), `x`, `y`, `yaw` (initial pose) and `world` (another `.sdf` world).
-The default world is an 8x8 m room with a divider wall and obstacles.
+The default world is a 12x9 m floor with six rooms (B301 to B306) along a corridor. The robot starts in B303.
 
 ## Third-party code and licenses
 

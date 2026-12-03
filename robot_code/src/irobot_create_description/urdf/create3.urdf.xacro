@@ -295,7 +295,7 @@
     <gazebo>
       <plugin filename="libgz-sim-contact-system.so" name="gz::sim::systems::Contact"></plugin>
     </gazebo>
-    <!-- The Sensors system is loaded in the world (room.sdf). Loading it here too creates two
+    <!-- The Sensors system is loaded in the world (P3.sdf). Loading it here too creates two
          render threads and Ogre2 crashes with "material datablock ... already exists". -->
   </xacro:if>
 </robot>

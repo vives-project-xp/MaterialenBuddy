@@ -437,9 +437,10 @@ docker compose up -d --build
 
 **Add new users:**
 
-See the [Authentik: adding a person](authentik-gebruiker-toevoegen.md) guide.
-That guide assumes you reach the VM on `http://10.20.233.15:9000`, and describes per role
-(regular user / staff / authentik-admin) exactly which buttons you use in the admin panel.
+Zie de handleiding [Authentik: een persoon toevoegen](../../research/authentik-gebruiker-toevoegen.md).
+Die handleiding gaat ervan uit dat je de VM op `http://10.20.233.15:9000`
+bereikt, en beschrijft per rol (gewone gebruiker / staff / authentik-admin)
+exact welke knoppen je in het beheerpaneel moet gebruiken.
 
 **Useful commands on the VM** (same as locally, but with Linux syntax):
 
@@ -476,43 +477,13 @@ That guide assumes you reach the VM on `http://10.20.233.15:9000`, and describes
 +------------------------------------------------------+
 ```
 
-**A user who wants to log in to the website** only needs:
+**Een gebruiker die de website wil inloggen** heeft alleen nodig:
 
-1. A browser with access to the VM's IP.
-2. An account that someone (an authentik-admin) created via
-   [the guide](authentik-gebruiker-toevoegen.md).
-3. The address `http://10.20.233.15:8000` in the browser.
+1. Een browser met toegang tot het IP van de VM.
+2. Een account dat iemand (een authentik-admin) heeft aangemaakt via
+   [de handleiding](../../research/authentik-gebruiker-toevoegen.md).
+3. Het adres `http://10.20.233.15:8000` in de browser.
 
 ---
 
-## Frequently asked questions
 
-**Q: Do I have to "activate" anything or start a service on the VM after a reboot?**
-A: The containers do not start automatically after a reboot. In the two folders
-(authentik + web app) type: `docker compose up -d`. Together that takes a minute.
-
-**Q: I change code locally — how does that change get onto the VM?**
-A: You commit your changes to GitHub, and on the VM you type in the project folder:
-`git pull`, and then in `website/webapp`: `docker compose up -d --build`. The
-web app container is then rebuilt with the new code.
-
-**Q: Can I use *one* command on the VM that starts everything?**
-A: Not yet, but you can write a `start.sh` in `website/` yourself with the two
-`docker compose up -d` commands. That is not required, just a handy bonus.
-
-**Q: Why two `.env` files (one local, one on the VM) — and why different values?**
-A: The local web app talks to `http://localhost:9000` (Authentik sits on the
-same computer). On the VM the web app container talks to
-`http://host.docker.internal:9000`, and the browser uses
-`http://10.20.233.15:8000` as the public URL. Each `.env` describes the
-environment it is in.
-
-**Q: May I use the same `SESSION_SECRET` on the VM and locally?**
-A: No problem, but it is cleaner to use two different ones — then session
-cookies cannot accidentally be valid in both environments.
-
-**Q: I want to run the website on a third computer (e.g. another VM). Does
-that work?**
-A: Yes, exactly the same steps as in Part B. Only change the URLs to that
-computer's IP, and add the matching redirect URI in the Authentik admin panel
-(Applications → your application → Redirect URIs).

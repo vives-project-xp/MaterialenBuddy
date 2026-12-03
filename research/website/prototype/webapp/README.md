@@ -1,173 +1,169 @@
-# MaterialenBuddy webapp
+# MaterialenBuddy Web App
 
-## Aanmelden en rollen
+## Sign-in and roles
 
-De webapp gebruikt nu Authentik. Volg eerst [de Authentik-handleiding](../documentatie/authentik-installatie.md) voor
-installatie, accounts, groepen en de verplichte `.env`-instellingen.
-Maak een apart adminaccount; nieuwe bezoekers registreren zichzelf via het
-Authentik-inlogscherm en worden via de enrollment flow automatisch user.
-Die enrollment flow moet eerst in Authentik worden ingesteld, zoals beschreven
-in de handleiding.
-Gebruikers mogen voorraad bekijken en bestellingen indienen. Alleen admins
-mogen voorraad aanvullen en materialen registreren, wijzigen of verwijderen.
-De onderstaande API-controles vereisen een ingelogde sessie; schrijfacties
-vereisen ook een CSRF-token. De eerdere beschrijving van voorraad aanvullen
-geldt voortaan uitsluitend voor admins.
+The web app uses Authentik. Follow the [Authentik setup guide](../documentatie/authentik-installation.md) first to install Authentik, configure accounts and groups, and set the required `.env` values.
 
-## Doel
+Create a separate administrator account. Once you configure the enrollment flow in Authentik as described in the guide, new visitors can register on the Authentik sign-in screen and automatically receive the user role.
 
-De webapp ondersteunt een medicijnlevering vanuit centrale locatie B303 naar een bestemming zoals B301 of B302. De gebruiker kiest een bestemming, voegt medicijnen toe en vraagt een levering aan.
+Users can view stock and request deliveries. Administrators can also restock items and register, edit, or delete materials. The API checks below require an authenticated session. Write operations also require a CSRF token.
 
-## Hoe werkt de website?
+## Purpose
 
-1. De browser opent de webapp via `http://127.0.0.1:8000`.
-2. De pagina vraagt de actuele voorraad op via `GET /voorraad`.
-3. De voorraad wordt getoond met het aantal stuks per medicijn.
-4. De gebruiker kiest een bestemming en voegt een of meerdere medicijnen toe.
-5. Bij `Levering aanvragen` stuurt de browser een `POST /leveringen` naar de FastAPI-server.
-6. De server controleert of de medicijnen bestaan en of er genoeg voorraad is.
-7. Bij voldoende voorraad wordt de levering opgeslagen in MySQL.
-8. De voorraad wordt verminderd en de wijziging wordt opgeslagen in `voorraad_mutaties`.
-9. De webpagina haalt de voorraad opnieuw op, zodat de nieuwe aantallen zichtbaar worden.
-10. Bij onvoldoende voorraad of een serverfout wordt een foutmelding getoond.
+The web app supports medication deliveries from room B303, the central stock location, to destinations such as B301 or B302. Users select a destination, add medications, and request a delivery.
 
-## Handmatig voorraad aanvullen
+## How the web app works
 
-Voorraad wordt nooit automatisch aangevuld. Een gebruiker kiest in het onderdeel `Voorraad aanvullen` een medicijn en geeft een aantal in. De browser stuurt dan:
+1. The browser opens the web app at `http://127.0.0.1:8000`.
+2. The page requests the current stock via `GET /voorraad`.
+3. The page displays the quantity in stock for each medication.
+4. The user selects a destination and adds one or more medications.
+5. When the user selects `Levering aanvragen` (Request delivery), the browser sends `POST /leveringen` to the FastAPI server.
+6. The server checks that the medications exist and that enough stock is available.
+7. If stock is sufficient, the server saves the delivery in MySQL.
+8. The server reduces stock and records the change in `voorraad_mutaties`.
+9. The page retrieves stock again and displays the updated quantities.
+10. If stock is insufficient or a server error occurs, the page displays an error message.
+
+## Restocking manually
+
+An administrator selects a medication in `Voorraad aanvullen` (Restock) and enters a quantity. The browser sends the following request.
 
 ```text
 POST /voorraad/{medicijn_id}
 ```
 
-De server verhoogt de voorraad en registreert de positieve wijziging in `voorraad_mutaties` met de reden `Handmatig aangevuld`.
+The server increases stock and records the positive adjustment in `voorraad_mutaties` with the reason `Handmatig aangevuld` (Manually restocked).
 
-## Onderdelen
+## Components
 
-### Frontend: `index.html`
+### Frontend (`index.html`)
 
-De frontend bestaat uit HTML, CSS en JavaScript in één bestand. De pagina bevat:
+The frontend uses HTML, CSS, and JavaScript in a single file. The page includes:
 
-- bestemmingselectie;
-- invoer voor medicijn en aantal;
-- lijst met medicijnen voor de levering;
-- huidige voorraad;
-- handmatig voorraad aanvullen;
-- robotstatus;
-- voorraadmelding.
+- A destination selector
+- Medication and quantity inputs
+- A list of medications in the delivery
+- Current stock levels
+- Manual restocking controls
+- Robot status
+- Stock notifications
 
-De JavaScript-code gebruikt `fetch()` om met de FastAPI-endpoints te communiceren. De browser praat dus niet rechtstreeks met MySQL.
+The JavaScript uses `fetch()` to communicate with the FastAPI endpoints. The server handles communication with MySQL.
 
-### Backend: `server.py`
+### Backend (`server.py`)
 
-De backend gebruikt:
+The backend uses:
 
-- Python;
-- FastAPI voor HTTP-endpoints;
-- Uvicorn als lokale webserver;
-- SQLAlchemy voor databaseverbindingen en transacties;
-- PyMySQL als MySQL-driver;
-- `python-dotenv` om de configuratie uit `.env` te lezen.
+- Python
+- FastAPI for HTTP endpoints
+- Uvicorn as the local web server
+- SQLAlchemy for database connections and transactions
+- PyMySQL as the MySQL driver
+- `python-dotenv` to read configuration from `.env`
 
-De backend controleert voorraad in een database-transactie. Daardoor wordt een levering volledig teruggedraaid wanneer een medicijn niet bestaat of onvoldoende voorraad heeft.
+The backend checks stock within a database transaction. If a medication is missing or there is insufficient stock, it rolls back the entire delivery transaction.
 
 ### Database
 
-De MySQL-database heet `materialenbuddy` en gebruikt deze tabellen:
+The MySQL database is named `materialenbuddy` and uses these tables.
 
-- `medicijnen`: medicijnnaam en minimumvoorraad;
-- `voorraad`: actuele voorraad per medicijn;
-- `leveringen`: leveringsaanvragen en hun status;
-- `levering_medicijnen`: medicijnen en aantallen per levering;
-- `voorraad_mutaties`: geschiedenis van voorraadwijzigingen.
+| Table | Purpose |
+| --- | --- |
+| `medicijnen` | Medication names and minimum stock levels |
+| `voorraad` | Current stock for each medication |
+| `leveringen` | Delivery requests and their statuses |
+| `levering_medicijnen` | Medications and quantities for each delivery |
+| `voorraad_mutaties` | Stock adjustment history |
 
-## API-endpoints
+## API endpoints
 
-| Methode | Endpoint | Doel |
+| Method | Endpoint | Purpose |
 | --- | --- | --- |
-| `GET` | `/` | Webpagina openen |
-| `GET` | `/medicijnen` | Medicijnen met voorraad ophalen |
-| `GET` | `/voorraad` | Actuele voorraad ophalen |
-| `POST` | `/voorraad/{medicijn_id}` | Voorraad handmatig aanvullen |
-| `POST` | `/leveringen` | Nieuwe levering maken en voorraad verminderen |
-| `GET` | `/leveringen/{id}` | Een levering met status ophalen |
+| `GET` | `/` | Open the web page |
+| `GET` | `/medicijnen` | Retrieve medications and their stock levels |
+| `GET` | `/voorraad` | Retrieve current stock |
+| `POST` | `/voorraad/{medicijn_id}` | Restock a medication manually |
+| `POST` | `/leveringen` | Create a delivery and reduce stock |
+| `GET` | `/leveringen/{id}` | Retrieve a delivery and its status |
 
-## Configuratie
+## Configuration
 
-Maak in dezelfde map als `server.py` een bestand `.env`:
+Create an `.env` file in the same directory as `server.py`.
 
 ```env
-DATABASE_URL=mysql+pymysql://gebruikersnaam:wachtwoord@localhost:3306/materialenbuddy
+DATABASE_URL=mysql+pymysql://username:password@localhost:3306/materialenbuddy
 ```
 
-Het wachtwoord hoort alleen lokaal in `.env` te staan. Deel dit bestand niet en commit het niet naar Git.
+Keep the file and its password local and out of Git.
 
-## Installatie
+## Installation
 
-Open PowerShell in de map `research/website/prototype/webapp`:
+Open PowerShell in `research/website/prototype/webapp` and run the following commands.
 
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-## Website starten
+## Running the web app
 
-Voer dit uit vanuit de hoofdmap van de repository:
+Run the following commands from the repository root.
 
 ```powershell
 cd "research\website\prototype\webapp"
 .\.venv\Scripts\python.exe -m uvicorn server:app --host 127.0.0.1 --port 8000
 ```
 
-Open daarna:
+Open this address in your browser.
 
 ```text
 http://127.0.0.1:8000/
 ```
 
-De terminal moet open blijven zolang de website draait. Stop de server met `Ctrl+C`.
+Keep the terminal open while the web app is running. Press `Ctrl+C` to stop the server.
 
-## Starten met Docker
+## Running with Docker
 
-Docker start automatisch zowel MySQL als de FastAPI-webapp. Voer dit uit vanuit de hoofdmap van de repository:
+Docker starts both MySQL and the FastAPI web app. Run the following commands from the repository root.
 
 ```powershell
 cd "research\website\prototype\webapp"
 docker compose up --build
 ```
 
-Open daarna http://127.0.0.1:8000/. De database wordt bij de eerste start aangemaakt met het [schema](../database/materialenbuddy_test_database.sql) en de [testdata](../database/02-seed.sql) uit dit prototype.
+Open http://127.0.0.1:8000/. On first startup, MySQL creates the database using the prototype's [schema](../database/materialenbuddy_test_database.sql) and [test data](../database/02-seed.sql).
 
-Stop de containers met:
+Stop the containers with the following command.
 
 ```powershell
 docker compose down
 ```
 
-Ook de MySQL-data verwijderen en helemaal opnieuw initialiseren:
+To delete the MySQL data and start with a fresh database on the next run, use this command.
 
 ```powershell
 docker compose down -v
 ```
 
-De standaard Docker-wachtwoorden zijn alleen bedoeld voor lokaal testen. Je kunt ze aanpassen met `MYSQL_PASSWORD` en `MYSQL_ROOT_PASSWORD` in een `.env`-bestand naast `docker-compose.yaml`.
+The default Docker passwords are for local testing only. To change them, set `MYSQL_PASSWORD` and `MYSQL_ROOT_PASSWORD` in an `.env` file next to `docker-compose.yaml`.
 
-## Handige controles
+## Troubleshooting
 
-Controleer of de backend medicijnen kan ophalen via:
+Check whether the backend can retrieve medications at:
 
 ```text
 http://127.0.0.1:8000/medicijnen
 ```
 
-Controleer de actuele voorraad via:
+Check the current stock at:
 
 ```text
 http://127.0.0.1:8000/voorraad
 ```
 
-Als deze endpoints HTTP 500 geven, controleer dan eerst de MySQL-server, de database `materialenbuddy` en de `DATABASE_URL` in `.env`.
+If either endpoint returns HTTP 500, check the MySQL server, the `materialenbuddy` database, and `DATABASE_URL` in `.env`.
 
-## Belangrijke huidige beperking
+## Current limitation
 
-De webapp slaat leveringen en voorraad op in MySQL. De robotbesturing is in deze actuele webapp nog niet gekoppeld aan de levering; de robotstatus op de pagina is voorlopig een demo-status. De volgende integratiestap is de aangemaakte levering koppelen aan de Create 3-navigatie en daarna de echte robotstatus terugsturen naar de webapp.
+The web app stores deliveries and stock in MySQL. The robot status shown on the page is simulated. The next integration step is to send delivery requests to the Create 3 navigation system and return the actual robot status to the web app.
