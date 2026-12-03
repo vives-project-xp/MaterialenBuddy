@@ -1,41 +1,34 @@
-# Authentik starten
+# Start Authentik
 
-De officiële `compose.yml` en een `.env` met unieke willekeurige geheimen staan
-klaar. Deel het `.env`-bestand niet. De bestaande `.gitignore` sluit het uit.
+The official `compose.yml` and an `.env` file with unique random secrets are ready. Keep the `.env` file private. The existing `.gitignore` excludes it.
 
-1. Start Docker Desktop en wacht tot Docker draait.
-2. Open een terminal in deze map (`authentik-server`).
-3. Start Authentik:
+1. Start Docker Desktop and wait for Docker to finish starting.
+2. Open a terminal in this directory (`authentik-server`).
+3. Start Authentik.
 
    ```powershell
    docker compose up -d
    ```
 
-4. Open http://localhost:9000 en voltooi de eerste configuratie voor `akadmin`.
-5. Volg daarna [de koppelinstructies](../documentatie/authentik-installatie.md), vanaf onderdeel 2:
-   maak de groepen, het aparte MaterialenBuddy-adminaccount, de registratieflow
-   die nieuwe accounts automatisch user maakt, en de application/provider.
-6. Vul de providergegevens in `webapp/.env` in en start de webapp opnieuw.
+4. Open http://localhost:9000 and complete the initial setup for `akadmin`.
+5. Follow the [integration guide](../documentatie/authentik-installation.md), starting at section 2. Create the groups, the separate MaterialenBuddy administrator account, the enrollment flow that automatically assigns the user role to new accounts, and the application and provider.
+6. Enter the provider details in `webapp/.env` and restart the web app.
 
-Deze bestanden alleen activeren de login en zelfregistratie nog niet. Daarvoor
-moet bovenstaande configuratie in Authentik eerst worden voltooid.
+Complete the Authentik configuration above to enable sign-in and self-registration.
 
-Status bekijken vanuit deze map:
+Check the status and logs from this directory.
 
 ```powershell
 docker compose ps
 docker compose logs --tail=50 server worker
 ```
 
-Stoppen met behoud van gegevens:
+Stop the containers and keep the data.
 
 ```powershell
 docker compose down
 ```
 
-Bewaar de `.env` samen met je back-up van de Authentik-database. De geheime sleutel
-blijft dezelfde bij opnieuw starten. Authentik gebruikt zijn eigen database;
-de MaterialenBuddy-database in MySQL blijft afzonderlijk.
+Keep a copy of `.env` with your Authentik database backup. Use the same secret key when restarting Authentik. Authentik uses its own database, separate from the MaterialenBuddy MySQL database.
 
-Officiële installatiehandleiding:
-https://docs.goauthentik.io/install-config/install/docker-compose/
+[Official Authentik installation guide](https://docs.goauthentik.io/install-config/install/docker-compose/)

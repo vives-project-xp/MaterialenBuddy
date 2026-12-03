@@ -1,10 +1,10 @@
-# MaterialenBuddy-websiteprototype
+# MaterialenBuddy Website Prototype
 
-Dit prototype combineert de MaterialenBuddy-webapp met een MySQL-database en Authentik.
+This prototype combines the MaterialenBuddy web app with a MySQL database and Authentik.
 
-- [Webapp en database starten](webapp/README.md)
-- [SQL-schema en testdata](database/)
-- [Authentik-server starten](authentik-server/README.md)
-- [Authentik instellen voor MaterialenBuddy](documentatie/authentik-installatie.md)
-- [Registratie en toegangsrechten instellen](documentatie/authentik-registratie-en-toegang.md)
-- [Bluetooth-navigatietest uitvoeren](../../robot/bluetooth-navigatietest/readme.md)
+- [Start the web app and database](webapp/README.md)
+- [SQL schema and test data](database/)
+- [Start the Authentik server](authentik-server/README.md)
+- [Configure Authentik for MaterialenBuddy](documentatie/authentik-installation.md)
+- [Set up registration and access permissions](documentatie/authentik-registration-and-access.md)
+- [Run the Bluetooth navigation test](../../robot/bluetooth-navigatietest/readme.md)
