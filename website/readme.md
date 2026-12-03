@@ -4,8 +4,14 @@ Healthcare staff can use the MaterialenBuddy web app to check medication stock a
 
 ## Components
 
-- [`webapp/`](webapp/) contains the web page and FastAPI server.
-- [`database/`](database/) contains the MySQL schema and test data.
+- The [web app README](webapp/README.md) explains how the frontend, FastAPI backend, and API work, and how to run the app locally.
+- The [MySQL schema](database/materialenbuddy_test_database.sql) defines the tables for medicines, stock, and deliveries. The [seed file](database/02-seed.sql) provides test data.
 - [`authentik/`](authentik/) contains the Docker Compose configuration for signing in with Authentik.
+
+## Guides
+
+- The [website user guide](../documentation/website-user-guide.md) shows how to sign in, request a delivery, and manage stock.
+- The [Docker setup guide](../documentation/docker-handleiding.md) explains how to start the web app, database, and Authentik locally and on the school VM.
+- The [Authentik account guide](../documentation/authentik-gebruiker-toevoegen.md) explains how to add users and assign roles.
 
 
