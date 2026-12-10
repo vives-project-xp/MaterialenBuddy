@@ -437,7 +437,7 @@ docker compose up -d --build
 
 **Add new users:**
 
-Zie de handleiding [Authentik: een persoon toevoegen](../../research/authentik-gebruiker-toevoegen.md).
+Zie de handleiding [Authentik: een persoon toevoegen](authentik-gebruiker-toevoegen.md).
 Die handleiding gaat ervan uit dat je de VM op `http://10.20.233.15:9000`
 bereikt, en beschrijft per rol (gewone gebruiker / staff / authentik-admin)
 exact welke knoppen je in het beheerpaneel moet gebruiken.
@@ -481,7 +481,7 @@ exact welke knoppen je in het beheerpaneel moet gebruiken.
 
 1. Een browser met toegang tot het IP van de VM.
 2. Een account dat iemand (een authentik-admin) heeft aangemaakt via
-   [de handleiding](../../research/authentik-gebruiker-toevoegen.md).
+   [de handleiding](authentik-gebruiker-toevoegen.md).
 3. Het adres `http://10.20.233.15:8000` in de browser.
 
 ---
