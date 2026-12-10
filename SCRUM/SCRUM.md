@@ -84,3 +84,13 @@ For task distribution and to keep track of who is responsible for each task, the
 - Clean up the GitHub repository.
 - Write the documentation.
 - Create a PowerPoint presentation.
+
+## SCRUM Meeting 6
+
+**Date:** 10/12/2026
+
+### To Do
+- Test communication between the website and the robot.
+- Clean up the GitHub repository.
+- Write the documentation.
+- Create a PowerPoint presentation.
